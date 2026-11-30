@@ -5,21 +5,20 @@ import { StatsHeatmap } from './StatsHeatmap';
 import {
   calculateCompetencyRadar,
   generate365DaysHeatmap,
-  get15LessonsBreakdown,
+  getLessonsBreakdown,
   TOTAL_VOCABULARY,
   TOTAL_KANJI,
   TOTAL_GRAMMAR,
 } from '../../utils/statsUtils';
+import { loadHighscoresFromStorage } from '../Match/matchUtils';
 import '../../styles/stats.css';
 
 /**
- * Đọc kỷ lục Sakura Match từ LocalStorage
+ * Đọc kỷ lục Sakura Match qua Match Utils thống nhất
  */
 function loadMatchStats() {
   try {
-    const raw = localStorage.getItem('nihongo_master_sakura_match_highscores') || localStorage.getItem('sakura_match_highscores');
-    if (!raw) return { topScore: 0, totalGames: 0 };
-    const parsed = JSON.parse(raw);
+    const parsed = loadHighscoresFromStorage();
     let topScore = 0;
     let totalGames = 0;
     for (const val of Object.values(parsed)) {
@@ -82,9 +81,9 @@ export const StatsScreen = ({ onBack, onSelectLesson }) => {
     );
   }, [activityHistory, learnedItems, kanjiLearned, mistakeVault, bonsaiState]);
 
-  // Tiến độ chi tiết 15 bài học
+  // Tiến độ chi tiết từng bài học
   const lessonsBreakdown = useMemo(() => {
-    return get15LessonsBreakdown(learnedItems);
+    return getLessonsBreakdown(learnedItems);
   }, [learnedItems]);
 
   // Số từ còn trong Hộp cứu hộ
@@ -331,15 +330,15 @@ export const StatsScreen = ({ onBack, onSelectLesson }) => {
         totalActivities={heatmapData.totalActivities}
       />
 
-      {/* 5. Phân Tích Tiến Độ 15 Bài Học Dekiru Nihongo */}
+      {/* 5. Phân Tích Tiến Độ Bài Học Dekiru Nihongo */}
       <div className="stats-card-box">
         <div className="stats-card-title">
           <h3>
             <span>📚</span>
-            <span>Tiến Độ 15 Bài Học Chuẩn Dekiru Nihongo</span>
+            <span>Tiến Độ {lessonsBreakdown.length} Bài Học Chuẩn Dekiru Nihongo</span>
           </h3>
           <span style={{ fontSize: '0.84rem', color: '#64748b', fontWeight: '700' }}>
-            Toàn bộ 15 bài học sơ cấp
+            Toàn bộ {lessonsBreakdown.length} bài học sơ cấp
           </span>
         </div>
 

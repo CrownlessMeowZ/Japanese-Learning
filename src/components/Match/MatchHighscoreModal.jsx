@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { createPortal } from 'react-dom';
+import { getCurriculumMetaSync } from '../../services/contentService';
 
 const DIFFICULTY_CONFIG = {
   easy: { name: 'Khởi Động (4x3)', pairs: 6, seconds: 45 },
@@ -48,7 +49,8 @@ export const MatchHighscoreModal = ({
 
   if (!isOpen) return null;
 
-  const lessonsList = Array.from({ length: 15 }, (_, i) => String(i + 1));
+  const { totalLessons, lessonIds } = getCurriculumMetaSync();
+  const lessonsList = lessonIds.map(String);
 
   return createPortal(
     <div
@@ -157,7 +159,7 @@ export const MatchHighscoreModal = ({
               }}>
                 <div>
                   <div style={{ fontWeight: '800', color: '#be185d', fontSize: '0.96rem' }}>
-                    🌸 Đại Chiến Toàn Bộ 15 Bài
+                    🌸 Đại Chiến Toàn Bộ {totalLessons} Bài
                   </div>
                   <div style={{ fontSize: '0.78rem', color: '#64748b' }}>
                     {hasPlayed ? `Đã chơi: ${allStats.gamesPlayed || 1} ván` : 'Chưa thiết lập kỷ lục'}

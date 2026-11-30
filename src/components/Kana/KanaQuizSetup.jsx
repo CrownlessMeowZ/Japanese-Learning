@@ -1,5 +1,5 @@
 import React from 'react';
-import { getKanaSections } from '../../data/kanaData';
+import { getKanaSections } from '../../services/kanaService';
 import '../../styles/sakura.css';
 
 /**

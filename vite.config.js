@@ -31,7 +31,7 @@ function pwaPrecachePlugin() {
             walkDir(fullPath);
             continue;
           }
-          if (entry.name === 'sw.js' || entry.name.endsWith('.map')) {
+          if (entry.name === 'sw.js' || entry.name === '_redirects' || entry.name.endsWith('.map')) {
             continue;
           }
           const relPath = path.relative(outDir, fullPath).split(path.sep).join('/');

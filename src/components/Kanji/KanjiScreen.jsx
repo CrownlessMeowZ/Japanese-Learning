@@ -1,5 +1,6 @@
 import React, { useState, useMemo } from 'react';
-import { kanjiData } from '../../data/kanjiData';
+import { useAsyncService } from '../../hooks/useAsyncService';
+import { getKanjiList, getKanjiListSync } from '../../services/contentService';
 import { useProgress } from '../../hooks/useProgress';
 import { removeVietnameseAccents } from '../../utils/stringUtils';
 import { KanjiGrid } from './KanjiGrid';
@@ -19,18 +20,20 @@ export const KanjiScreen = ({ onBack }) => {
   const [activeKanji, setActiveKanji] = useState(null);
 
   const { kanjiLearned, toggleKanjiLearned } = useProgress();
+  const { data: loadedKanji } = useAsyncService(() => getKanjiList(), [], getKanjiListSync);
+  const kanjiList = useMemo(() => (Array.isArray(loadedKanji) ? loadedKanji : []), [loadedKanji]);
 
   // Danh sách các bài học có Hán tự
   const availableLessons = useMemo(() => {
-    const set = new Set(kanjiData.map((k) => k.lessonId));
+    const set = new Set(kanjiList.map((k) => k.lessonId));
     return ['all', ...Array.from(set).sort((a, b) => a - b)];
-  }, []);
+  }, [kanjiList]);
 
   // Lọc chữ Hán theo bài học & từ khóa tìm kiếm
   const filteredKanji = useMemo(() => {
     const rawQ = searchQuery.toLowerCase().trim();
 
-    return kanjiData.filter((item) => {
+    return kanjiList.filter((item) => {
       // 1. Lọc theo bài học
       if (selectedLesson !== 'all' && item.lessonId !== Number(selectedLesson)) {
         return false;
@@ -50,20 +53,20 @@ export const KanjiScreen = ({ onBack }) => {
 
       return matchChar || matchHanViet || matchHanVietNoAccent || matchMeaning || matchMeaningNoAccent || matchOnyomi || matchKunyomi;
     });
-  }, [selectedLesson, searchQuery]);
+  }, [kanjiList, selectedLesson, searchQuery]);
 
   // Thống kê tiến độ Hán tự
   const stats = useMemo(() => {
-    const total = kanjiData.length;
+    const total = kanjiList.length;
     let learnedCount = 0;
-    for (const k of kanjiData) {
+    for (const k of kanjiList) {
       if (kanjiLearned[k.id || k.character]) {
         learnedCount++;
       }
     }
     const percent = total > 0 ? Math.round((learnedCount / total) * 100) : 0;
     return { total, learnedCount, percent };
-  }, [kanjiLearned]);
+  }, [kanjiList, kanjiLearned]);
 
   return (
     <div className="sakura-tab-view" style={styles.container}>
@@ -111,7 +114,7 @@ export const KanjiScreen = ({ onBack }) => {
       {/* TAB CONTENT */}
       {activeTab === 'quiz' ? (
         <KanjiQuiz
-          kanjiList={kanjiData}
+          kanjiList={kanjiList}
           learnedMap={kanjiLearned}
           onMarkLearned={(id) => {
             if (!kanjiLearned[id]) toggleKanjiLearned(id);

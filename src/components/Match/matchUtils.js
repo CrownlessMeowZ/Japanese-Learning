@@ -85,10 +85,17 @@ export function saveHighscoreToStorage(difficulty, key, newScore, timeTaken, isC
       window.dispatchEvent(new Event('sakura-highscores-updated'));
     }
 
-    // Ghi nhận hoạt động vào Heatmap & cập nhật Streak
+    // Ghi nhận hoạt động vào Heatmap, cập nhật Streak & đưa vào hàng đợi Sync Queue
     try {
-      useProgressStore.getState().logActivity(1);
-      useProgressStore.getState().updateActivityStreak();
+      const store = useProgressStore.getState();
+      store.enqueueSyncEvent({
+        entityType: 'match_highscore',
+        entityId: compositeKey,
+        action: 'UPSERT',
+        payload: updated[compositeKey],
+      });
+      store.logActivity(1);
+      store.updateActivityStreak();
     } catch {
       // ignore
     }

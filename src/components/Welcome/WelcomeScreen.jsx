@@ -1,6 +1,6 @@
 import React from 'react';
 import { useDailyStreak } from '../../hooks/useProgress';
-import { TOTAL_VOCABULARY, TOTAL_KANJI } from '../../utils/statsUtils';
+import { TOTAL_VOCABULARY, TOTAL_KANJI, TOTAL_LESSONS } from '../../utils/statsUtils';
 import '../../styles/sakura.css';
 
 /**
@@ -113,7 +113,7 @@ export const WelcomeScreen = ({ onStartLearning, onOpenTranslator, onSelectLesso
       {/* 2. STATS BAR (Thống kê ấn tượng) */}
       <div style={styles.statsGrid}>
         <div style={styles.statBox}>
-          <div style={styles.statNumber}>15</div>
+          <div style={styles.statNumber}>{TOTAL_LESSONS}</div>
           <div style={styles.statLabel}>Bài học Dekiru Nihongo</div>
           <div style={styles.statDesc}>Đầy đủ từ vựng, ngữ pháp & Kaiwa</div>
         </div>
@@ -201,7 +201,7 @@ export const WelcomeScreen = ({ onStartLearning, onOpenTranslator, onSelectLesso
             style={styles.viewAllLessonsBtn}
             onClick={onStartLearning}
           >
-            Xem trọn bộ 15 bài ➔
+            Xem trọn bộ {TOTAL_LESSONS} bài ➔
           </button>
         </div>
 

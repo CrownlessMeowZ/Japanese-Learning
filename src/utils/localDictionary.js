@@ -1,5 +1,7 @@
-import { vocabularyData } from '../data/vocabulary.js';
-import { offlineDictionary } from '../data/offlineDictionary.js';
+import {
+  getAllVocabularyEntriesSync,
+  getOfflineDictionaryEntriesSync,
+} from '../services/dictionaryService.js';
 import {
   romajiToHiragana,
   romajiToJapanese,
@@ -24,47 +26,46 @@ function getAllVocabularyWords() {
     const rMap = new Map();
     const seen = new Set();
 
-    // 1. Nạp 965 từ vựng theo 15 bài Dekiru Nihongo
-    Object.keys(vocabularyData).forEach((lessonKey) => {
-      const items = vocabularyData[lessonKey] || [];
-      items.forEach((item) => {
-        const cleanK = cleanJapaneseText(item.kanji || '');
-        const cleanH = cleanJapaneseText(item.hiragana || '');
-        const computedRomaji = kanaToRomaji(cleanH || cleanK).toLowerCase();
-        // Hỗ trợ cả cách gõ dấu gạch ngang trường âm: ví dụ bi-ru thay cho biiru, ko-hi- thay cho koohii
-        const altRomaji = computedRomaji.replace(/([aeiou])\1/g, '$1-');
+    // 1. Nạp toàn bộ từ vựng giáo trình qua Dictionary Service
+    const vocabEntries = getAllVocabularyEntriesSync();
+    vocabEntries.forEach((item) => {
+      const cleanK = cleanJapaneseText(item.kanji || '');
+      const cleanH = cleanJapaneseText(item.hiragana || '');
+      const computedRomaji = kanaToRomaji(cleanH || cleanK).toLowerCase();
+      // Hỗ trợ cả cách gõ dấu gạch ngang trường âm: ví dụ bi-ru thay cho biiru, ko-hi- thay cho koohii
+      const altRomaji = computedRomaji.replace(/([aeiou])\1/g, '$1-');
 
-        const uniqueKey = `${cleanK}_${cleanH}`.toLowerCase();
-        if (!seen.has(uniqueKey)) {
-          seen.add(uniqueKey);
-          const meaningLower = (item.meaning || '').toLowerCase();
-          const enrichedItem = {
-            ...item,
-            lessonId: lessonKey,
-            cleanKanji: cleanK.toLowerCase(),
-            cleanHira: cleanH.toLowerCase(),
-            hiraNorm: katakanaToHiragana(cleanH.toLowerCase()),
-            romaji: computedRomaji,
-            altRomaji: altRomaji,
-            meaningLower,
-            meaningNoAccent: removeVietnameseAccents(meaningLower),
-          };
+      const uniqueKey = `${cleanK}_${cleanH}`.toLowerCase();
+      if (!seen.has(uniqueKey)) {
+        seen.add(uniqueKey);
+        const meaningLower = (item.meaning || '').toLowerCase();
+        const enrichedItem = {
+          ...item,
+          lessonId: String(item.lessonId || item.lesson || '1'),
+          cleanKanji: cleanK.toLowerCase(),
+          cleanHira: cleanH.toLowerCase(),
+          hiraNorm: katakanaToHiragana(cleanH.toLowerCase()),
+          romaji: computedRomaji,
+          altRomaji: altRomaji,
+          meaningLower,
+          meaningNoAccent: removeVietnameseAccents(meaningLower),
+        };
 
-          list.push(enrichedItem);
+        list.push(enrichedItem);
 
-          // Lưu vào index map để tra cứu O(1)
-          if (computedRomaji && !rMap.has(computedRomaji)) {
-            rMap.set(computedRomaji, enrichedItem);
-          }
-          if (altRomaji && !rMap.has(altRomaji)) {
-            rMap.set(altRomaji, enrichedItem);
-          }
+        // Lưu vào index map để tra cứu O(1)
+        if (computedRomaji && !rMap.has(computedRomaji)) {
+          rMap.set(computedRomaji, enrichedItem);
         }
-      });
+        if (altRomaji && !rMap.has(altRomaji)) {
+          rMap.set(altRomaji, enrichedItem);
+        }
+      }
     });
 
     // 2. Nạp thêm các từ & mẫu câu giao tiếp thông dụng từ offlineDictionary
-    offlineDictionary.forEach((item) => {
+    const offlineEntries = getOfflineDictionaryEntriesSync();
+    offlineEntries.forEach((item) => {
       const cleanK = cleanJapaneseText(item.kanji || '');
       const cleanH = cleanJapaneseText(item.hiragana || '');
       const computedRomaji = (item.romaji || kanaToRomaji(cleanH || cleanK)).toLowerCase().replace(/\s+/g, '');

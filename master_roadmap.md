@@ -20,7 +20,7 @@ flowchart TD
         P01["P0.1 (Critical - Đã hoàn thành): Hotfix Nghiệp vụ, Dữ liệu gốc & Hiển thị chữ Nhật<br/>• Chuẩn hóa Từ vựng/Kaiwa/Kanji (strokeCount, なんじ, L7_28), chặn ăn điểm 1-2 ký tự<br/>• Sửa chuẩn Ruby Furigana nằm trên Kanji, Enter lần 2, chống lộ đáp án, font Noto Sans JP"]
         P02["P0.2 (High - Đã hoàn thành): Ổn định Store, Mạng, ErrorBoundary & PWA Offline<br/>• Sửa Mistake Vault collision, bỏ || {} selector React 19, Streak qua ngày, Heatmap UTC<br/>• Gộp SakuraMatch + settings vào Backup/Restore, AbortController, ErrorBoundary, Pre-cache<br/>• Mốc chốt: Hoàn thành P0.2 ➔ Merge project-update-temp về main"]
         P03["P0.3 (High/Medium - Đã hoàn thành): Vá dứt điểm Runtime, Audio/Speech, Logic & UI<br/>• Tách side-effect khỏi updater SakuraMatch, cleanup timer/SpeechSynthesis, SW DEV await<br/>• Siết Levenshtein typingValidator, sửa regex は➔わ Kaiwa, Backup/MistakeVault & Canvas<br/>• Modal A11y (role=dialog, Escape), Heatmap scroll/tap, Kanji/Kana/Vocab/Quiz edge cases"]
-        P11["P1.1 (High - Tiền đề Backend): Routing, Services Async & Sync Queue<br/>• Gắn react-router-dom, tách 22 chỗ import cứng src/data/*.js sang src/services/ async/await<br/>• Chuẩn hóa Canonical IDs khớp SQL & hàng đợi Offline Sync Queue"]
+        P11["P1.1 (High - Đã hoàn thành): Routing, Services Async & Sync Queue<br/>• Gắn BrowserRouter react-router-dom, cấu hình vercel.json + _redirects + SW App Shell<br/>• Tách 23 chỗ import cứng src/data/*.js sang src/services/ async/await, gỡ giới hạn 1..15<br/>• Chuẩn hóa Canonical IDs (L01_V001, L01_G01, K001, L01_K01) & Offline Sync Queue"]
         P12["P1.2 (Medium-High): Cỗ máy Trí nhớ Não bộ FSRS (src/utils/fsrsAlgo.js)<br/>• Thay thế SM-2 bằng giải thuật Anki hiện đại (Stability, Difficulty, Retrievability)<br/>• Giảm 25% số lần ôn tập thừa, bảo toàn 100% dữ liệu cũ"]
         P21["P2.1 (High): Backend Fullstack Java Core & Spring Boot 3<br/>• Java Core Engine, Spring Security 6 JWT, PostgreSQL/MySQL, Caching Redis<br/>• API /api/v1/progress/sync & Cronjob 00:00"]
         P22["P2.2 (Medium): Đấu Trường Trí Tuệ Kotoba Wordle (言葉ワードル)<br/>• Đoán từ 2-6 ô theo ngày, Bàn phím lai IME + Popover biến âm, AI Hint bảo mật<br/>• Kết nối Backend + Cronjob 00:00 + Redis Sorted Sets từ P2.1"]
@@ -97,12 +97,13 @@ flowchart TD
 
 ---
 
-### 🔗 P1.1 (High - Tiền Đề Backend): Chuẩn Hóa Routing, Tầng Services Async & Sync Queue
+### 🔗 P1.1 (High - Đã hoàn thành): Chuẩn Hóa Routing, Tầng Services Async & Sync Queue
 * **Mục tiêu:** Tách rời tầng dữ liệu tĩnh khỏi UI, tạo lớp trừu tượng bất đồng bộ để sẵn sàng cắm vào Backend Java Spring Boot mà không phải đập đi xây lại giao diện.
-* **Các hạng mục triển khai:**
-  - Gắn **`react-router-dom`** thay thế state routing thủ công, hỗ trợ URL sạch, điều hướng Back/Forward trình duyệt và deep-link từng bài học.
-  - Tách toàn bộ **22 chỗ import cứng `src/data/*.js`** ở các component/utils sang tầng **`src/services/`** giao tiếp chuẩn **`async/await`**.
-  - Chuẩn hóa **Canonical IDs** xuyên suốt (Từ vựng, Ngữ pháp, Kanji, Kaiwa) khớp lược đồ SQL và thiết kế hàng đợi **Sync Queue** phục vụ đồng bộ offline-to-online.
+* **Các hạng mục đã hoàn thành:**
+  - Gắn **`BrowserRouter` (`react-router-dom`)** thay thế state routing thủ công ở `App.jsx` & `main.jsx`, hỗ trợ URL sạch (`/dashboard`, `/lessons/:lessonId/vocab`, `/match`, `/kana`, `/kanji`, `/translator`, `/stats`), điều hướng Back/Forward và deep-link bài học.
+  - Cấu hình sẵn hạ tầng deploy SPA/PWA tách Frontend lên **Vercel / Cloudflare Pages** (`vercel.json` kèm Security Headers, `public/_redirects`, bỏ qua `_redirects` khi build SW trong `vite.config.js` và App Shell navigation fallback trong `public/sw.js`).
+  - Tách toàn bộ **23 chỗ import cứng `src/data/*.js`** sang tầng **`src/services/`** (`apiClient.js`, `contentService.js`, `kanaService.js`, `dictionaryService.js`) + `useAsyncService.js` giao tiếp chuẩn **`async/await`**, đồng thời gỡ giới hạn cứng `1..15` bài học.
+  - Chuẩn hóa **Canonical IDs** (`src/utils/canonicalIds.js`: `L01_V001`, `L01_G01`, `K001`, `L01_K01`), tự động di cư dữ liệu & backup cũ không mất lịch sử (`migrateStateToCanonicalIds`) và thiết kế hàng đợi **Offline Sync Queue** (`src/services/syncService.js`, `sync_queue` trong `progressStore.js`) sẵn sàng cho `POST /api/v1/progress/sync` ở `P2.1`.
 
 ---
 

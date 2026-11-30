@@ -1,8 +1,23 @@
 import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
 import { calculateSM2, getTodayDateString, addDaysToDate } from '../utils/srsAlgo.js';
-import { vocabularyData } from '../data/vocabulary.js';
-import { grammarData } from '../data/grammar.js';
+import {
+  findContentItemSync,
+  getMaxLessonIdSync,
+  getKanjiCharMapSync,
+} from '../services/contentService.js';
+import {
+  toCanonicalId,
+  toCanonicalKanjiId,
+  toCanonicalKaiwaId,
+  isCanonicalOrLegacyId,
+} from '../utils/canonicalIds.js';
+import {
+  createSyncOperation,
+  enqueueSyncOperation,
+  sanitizeSyncQueue,
+  flushSyncQueue,
+} from '../services/syncService.js';
 import { useSettingsStore } from './settingsStore.js';
 
 export const SAKURA_HIGHSCORE_STORAGE_KEY = 'nihongo_master_sakura_match_highscores';
@@ -16,80 +31,17 @@ const notifyHighscoresUpdated = () => {
   }
 };
 
-let dictionaryCache = null;
-
-// Khởi tạo Map đánh chỉ mục từ vựng & ngữ pháp (O(1) lookup): Tối ưu tốc độ tra cứu và tự phục hồi ID
-const getDictionaryCache = () => {
-  if (!dictionaryCache) {
-    dictionaryCache = new Map();
-
-    // Index vocabulary (15 bài Dekiru Nihongo)
-    if (vocabularyData && typeof vocabularyData === 'object') {
-      for (const [lessonKey, words] of Object.entries(vocabularyData)) {
-        if (Array.isArray(words)) {
-          const lessonNum = parseInt(lessonKey, 10) || 1;
-          for (const w of words) {
-            const entry = {
-              ...w,
-              lessonId: w.lessonId || (w.lesson ? parseInt(w.lesson, 10) : lessonNum),
-              type: 'vocab',
-            };
-            if (w.id) dictionaryCache.set(w.id, entry);
-            if (w.kanji && !dictionaryCache.has(w.kanji)) dictionaryCache.set(w.kanji, entry);
-            if (w.hiragana && !dictionaryCache.has(w.hiragana)) dictionaryCache.set(w.hiragana, entry);
-          }
-        }
-      }
-    }
-
-    // Index grammar (các bài ngữ pháp)
-    if (grammarData && typeof grammarData === 'object') {
-      for (const [lessonKey, grammars] of Object.entries(grammarData)) {
-        if (Array.isArray(grammars)) {
-          const lessonNum = parseInt(lessonKey, 10) || 1;
-          for (let i = 0; i < grammars.length; i++) {
-            const g = grammars[i];
-            const fallbackId = `grammar_L${lessonNum}_${i + 1}`;
-            const legacyPaddedId = `L${String(lessonNum).padStart(2, '0')}_G${i + 1}`;
-            const gId = g.id || fallbackId;
-            const entry = {
-              ...g,
-              id: gId,
-              text: g.title || g.structure || '',
-              kanji: g.title || '',
-              hiragana: '',
-              meaning: g.titleVi || g.explanation || '',
-              lessonId: lessonNum,
-              type: 'grammar',
-            };
-            dictionaryCache.set(gId, entry);
-            dictionaryCache.set(fallbackId, entry);
-            dictionaryCache.set(legacyPaddedId, entry);
-            if (g.id) dictionaryCache.set(g.id, entry);
-            if (g.title && !dictionaryCache.has(g.title)) dictionaryCache.set(g.title, entry);
-            if (g.structure && !dictionaryCache.has(g.structure)) dictionaryCache.set(g.structure, entry);
-          }
-        }
-      }
-    }
+const readHighscoresSnapshotSafe = () => {
+  if (typeof localStorage === 'undefined') return {};
+  try {
+    const raw = localStorage.getItem(SAKURA_HIGHSCORE_STORAGE_KEY);
+    return raw ? JSON.parse(raw) : {};
+  } catch {
+    return {};
   }
-  return dictionaryCache;
 };
 
-export const findDictionaryItem = (query) => {
-  if (!query) return null;
-  const cache = getDictionaryCache();
-  if (typeof query === 'string') {
-    return cache.get(query) || null;
-  }
-  if (typeof query === 'object') {
-    if (query.id && cache.has(query.id)) return cache.get(query.id);
-    if (query.kanji && cache.has(query.kanji)) return cache.get(query.kanji);
-    if (query.hiragana && cache.has(query.hiragana)) return cache.get(query.hiragana);
-    if (query.text && cache.has(query.text)) return cache.get(query.text);
-  }
-  return null;
-};
+export const findDictionaryItem = (query) => findContentItemSync(query);
 
 /**
  * Factory Function & Schema Guard cho các mục trong Mistake Vault
@@ -108,16 +60,18 @@ export const createMistakeVaultEntry = (item, existing = null) => {
     : (item.id || item.kanji || item.hiragana || item.character || item.text);
   if (!rawId) return null;
 
-  // 1. Tra cứu qua Dictionary Cache
+  // 1. Tra cứu qua Content Service (Canonical ID Cache)
   const matched = findDictionaryItem(item) || findDictionaryItem(rawId);
-  const id = (matched && matched.id) || (typeof item === 'object' && item.id) || rawId;
+  const id =
+    (matched && matched.id) ||
+    toCanonicalId(
+      (typeof item === 'object' && item.id) || rawId,
+      (typeof item === 'object' && item.type) || null,
+      { charToIdMap: getKanjiCharMapSync() }
+    );
 
   // 2. Chốt chặn Schema chống ID thô (Schema Guard)
-  const isRawIdentifier = (str) =>
-    !str ||
-    str === id ||
-    /^L\d+(_[A-Z0-9]+|\d+)$/i.test(str) ||
-    /^grammar_/i.test(str);
+  const isRawIdentifier = (str) => !str || str === id || isCanonicalOrLegacyId(str);
 
   let text = '';
   if (matched) {
@@ -199,13 +153,17 @@ export const healMistakeVault = (vault) => {
       (item.id ? findDictionaryItem(item.id) : null) ||
       (item.text ? findDictionaryItem(item.text) : null);
 
-    const canonicalId = String((match && match.id) || item.id || rawKey);
+    const canonicalId = String(
+      (match && match.id) ||
+        toCanonicalId(item.id || rawKey, item.type || null, {
+          charToIdMap: getKanjiCharMapSync(),
+        })
+    );
     const isRawIdText =
       !item.text ||
       item.text === rawKey ||
       item.text === canonicalId ||
-      /^L\d+(_[A-Z0-9]+|\d+)$/i.test(item.text) ||
-      /^grammar_/i.test(item.text);
+      isCanonicalOrLegacyId(item.text);
     const isMissingMeaning = !item.meaning;
     const isMissingReading = !item.reading && item.type !== 'grammar';
 
@@ -341,6 +299,7 @@ const RECOGNIZED_BACKUP_KEYS = [
   'kaiwa_scores',
   'kana_practice',
   'sakura_match_highscores',
+  'sync_queue',
   'settings',
 ];
 
@@ -356,6 +315,97 @@ const OBJECT_BACKUP_SECTIONS = [
   'sakura_match_highscores',
   'settings',
 ];
+
+/**
+ * Di cư toàn bộ dữ liệu cũ (L1_1, L01_G1, grammar_L1_1, k_1, k1-1, Kanji thô)
+ * sang chuẩn Canonical ID SQL-safe mà không làm mất lịch sử học tập.
+ */
+export const migrateStateToCanonicalIds = (rawState = {}) => {
+  if (!isPlainObject(rawState)) return {};
+  const kanjiCharMap = getKanjiCharMapSync();
+  const next = { ...rawState };
+
+  // 1. Migrate learned_items (vocab + grammar)
+  if (isPlainObject(rawState.learned_items)) {
+    const cleanedLearned = {};
+    for (const [rawKey, entry] of Object.entries(rawState.learned_items)) {
+      if (!rawKey || !isPlainObject(entry)) continue;
+      const matched = findDictionaryItem(rawKey);
+      const inferredType =
+        (matched && matched.type) ||
+        (typeof entry.type === 'string' && entry.type ? entry.type : 'vocab');
+      const canonicalKey =
+        (matched && matched.id) ||
+        toCanonicalId(rawKey, inferredType, { charToIdMap: kanjiCharMap });
+      const ef = Number(entry.easinessFactor);
+      const normalizedEntry = {
+        ...entry,
+        type: inferredType,
+        repetition: Math.max(0, Math.round(Number(entry.repetition) || 0)),
+        interval: Math.max(0, Math.round(Number(entry.interval) || 0)),
+        easinessFactor: Number.isFinite(ef) && ef >= 1.3 ? ef : 2.5,
+      };
+
+      const prev = cleanedLearned[canonicalKey];
+      if (!prev) {
+        cleanedLearned[canonicalKey] = normalizedEntry;
+      } else {
+        const prevRev = Date.parse(prev.lastReviewedAt || '') || 0;
+        const curRev = Date.parse(normalizedEntry.lastReviewedAt || '') || 0;
+        const newer = curRev >= prevRev ? normalizedEntry : prev;
+        cleanedLearned[canonicalKey] = {
+          ...newer,
+          repetition: Math.max(prev.repetition || 0, normalizedEntry.repetition || 0),
+          interval: Math.max(prev.interval || 0, normalizedEntry.interval || 0),
+          learnedAt: prev.learnedAt || normalizedEntry.learnedAt,
+        };
+      }
+    }
+    next.learned_items = cleanedLearned;
+  }
+
+  // 2. Migrate kanji_learned (k_1 / '一' -> K001)
+  if (isPlainObject(rawState.kanji_learned)) {
+    const cleanedKanji = {};
+    for (const [rawKey, val] of Object.entries(rawState.kanji_learned)) {
+      if (!rawKey || !val) continue;
+      const canonicalKey = toCanonicalKanjiId(rawKey, kanjiCharMap);
+      const entry = isPlainObject(val)
+        ? { ...val }
+        : { learnedAt: new Date().toISOString() };
+      if (!cleanedKanji[canonicalKey]) {
+        cleanedKanji[canonicalKey] = entry;
+      } else {
+        cleanedKanji[canonicalKey] = {
+          ...cleanedKanji[canonicalKey],
+          ...entry,
+          learnedAt: cleanedKanji[canonicalKey].learnedAt || entry.learnedAt,
+        };
+      }
+    }
+    next.kanji_learned = cleanedKanji;
+  }
+
+  // 3. Migrate kaiwa_scores (k1-1 -> L01_K01)
+  if (isPlainObject(rawState.kaiwa_scores)) {
+    const cleanedKaiwa = {};
+    for (const [rawKey, score] of Object.entries(rawState.kaiwa_scores)) {
+      const numeric = Number(score);
+      if (!rawKey || !Number.isFinite(numeric)) continue;
+      const canonicalKey = toCanonicalKaiwaId(rawKey);
+      const bounded = Math.max(0, Math.min(100, Math.round(numeric)));
+      cleanedKaiwa[canonicalKey] = Math.max(cleanedKaiwa[canonicalKey] || 0, bounded);
+    }
+    next.kaiwa_scores = cleanedKaiwa;
+  }
+
+  // 4. Heal & Migrate mistake_vault
+  if (rawState.mistake_vault !== undefined) {
+    next.mistake_vault = healMistakeVault(rawState.mistake_vault);
+  }
+
+  return next;
+};
 
 /**
  * Schema Guard: Xác thực & làm sạch dữ liệu sao lưu JSON trước khi khôi phục vào Store
@@ -390,45 +440,32 @@ export const validateAndSanitizeBackup = (raw) => {
     }
   }
 
+  const maxLessons = getMaxLessonIdSync();
   const sanitized = {};
 
   if (raw.current_lesson !== undefined) {
     const lessonNum = parseInt(raw.current_lesson, 10);
     sanitized.current_lesson =
-      Number.isFinite(lessonNum) && lessonNum >= 1 && lessonNum <= 15 ? lessonNum : 1;
+      Number.isFinite(lessonNum) && lessonNum >= 1 && lessonNum <= maxLessons ? lessonNum : 1;
   }
 
+  const migratedContent = migrateStateToCanonicalIds({
+    learned_items: raw.learned_items,
+    kanji_learned: raw.kanji_learned,
+    mistake_vault: raw.mistake_vault,
+    kaiwa_scores: raw.kaiwa_scores,
+  });
+
   if (raw.learned_items !== undefined) {
-    const cleanedLearned = {};
-    for (const [id, entry] of Object.entries(raw.learned_items)) {
-      if (!id || !isPlainObject(entry)) continue;
-      const ef = Number(entry.easinessFactor);
-      cleanedLearned[id] = {
-        ...entry,
-        type: typeof entry.type === 'string' && entry.type ? entry.type : 'vocab',
-        repetition: Math.max(0, Math.round(Number(entry.repetition) || 0)),
-        interval: Math.max(0, Math.round(Number(entry.interval) || 0)),
-        easinessFactor: Number.isFinite(ef) && ef >= 1.3 ? ef : 2.5,
-      };
-    }
-    sanitized.learned_items = cleanedLearned;
+    sanitized.learned_items = migratedContent.learned_items || {};
   }
 
   if (raw.kanji_learned !== undefined) {
-    const cleanedKanji = {};
-    for (const [id, val] of Object.entries(raw.kanji_learned)) {
-      if (!id || !val) continue;
-      if (isPlainObject(val)) {
-        cleanedKanji[id] = { ...val };
-      } else if (val === true) {
-        cleanedKanji[id] = { learnedAt: new Date().toISOString() };
-      }
-    }
-    sanitized.kanji_learned = cleanedKanji;
+    sanitized.kanji_learned = migratedContent.kanji_learned || {};
   }
 
   if (raw.mistake_vault !== undefined) {
-    sanitized.mistake_vault = healMistakeVault(raw.mistake_vault);
+    sanitized.mistake_vault = migratedContent.mistake_vault || {};
   }
 
   if (raw.daily_streak !== undefined) {
@@ -459,14 +496,7 @@ export const validateAndSanitizeBackup = (raw) => {
   }
 
   if (raw.kaiwa_scores !== undefined) {
-    const cleanedKaiwa = {};
-    for (const [id, score] of Object.entries(raw.kaiwa_scores)) {
-      const numeric = Number(score);
-      if (id && Number.isFinite(numeric)) {
-        cleanedKaiwa[id] = Math.max(0, Math.min(100, Math.round(numeric)));
-      }
-    }
-    sanitized.kaiwa_scores = cleanedKaiwa;
+    sanitized.kaiwa_scores = migratedContent.kaiwa_scores || {};
   }
 
   if (raw.kana_practice !== undefined) {
@@ -484,6 +514,10 @@ export const validateAndSanitizeBackup = (raw) => {
     sanitized.sakura_match_highscores = sanitizeSakuraHighscores(raw.sakura_match_highscores);
   }
 
+  if (raw.sync_queue !== undefined) {
+    sanitized.sync_queue = sanitizeSyncQueue(raw.sync_queue);
+  }
+
   if (raw.settings !== undefined) {
     sanitized.settings = {
       showFurigana:
@@ -496,424 +530,603 @@ export const validateAndSanitizeBackup = (raw) => {
 
 export const useProgressStore = create(
   persist(
-    (set, get) => ({
-      learned_items: {},
-      current_lesson: 1,
-      daily_streak: {
-        count: 0,
-        lastActiveDate: null,
-        bestStreak: 0,
-      },
+    (set, get) => {
+      const pushSync = (opInput) => {
+        const op = createSyncOperation(opInput);
+        set((state) => ({
+          sync_queue: enqueueSyncOperation(state.sync_queue, op),
+          updated_at: op.updatedAt,
+        }));
+      };
 
-      // Vườn Bonsai Sakura (Sakura Habit Garden)
-      bonsai_state: {
-        lastWateredDate: null,
-        waterCount: 0,
-      },
+      return {
+        learned_items: {},
+        current_lesson: 1,
+        daily_streak: {
+          count: 0,
+          lastActiveDate: null,
+          bestStreak: 0,
+        },
 
-      // Sổ tay điểm yếu / Hộp cứu hộ (Mistake Vault)
-      mistake_vault: {},
+        // Vườn Bonsai Sakura (Sakura Habit Garden)
+        bonsai_state: {
+          lastWateredDate: null,
+          waterCount: 0,
+        },
 
-      // Danh sách chữ Hán (Kanji) đã ghi nhớ
-      kanji_learned: {},
+        // Sổ tay điểm yếu / Hộp cứu hộ (Mistake Vault)
+        mistake_vault: {},
 
-      // Lịch sử hoạt động theo ngày (Activity History cho Heatmap 365 ngày: { [YYYY-MM-DD]: count })
-      activity_history: {},
+        // Danh sách chữ Hán (Kanji) đã ghi nhớ
+        kanji_learned: {},
 
-      // Điểm số luyện nói Kaiwa ({ [dialogueId]: highestScore })
-      kaiwa_scores: {},
+        // Lịch sử hoạt động theo ngày (Activity History cho Heatmap 365 ngày: { [YYYY-MM-DD]: count })
+        activity_history: {},
 
-      // Thống kê luyện bảng chữ cái Kana
-      kana_practice: {
-        totalPracticed: 0,
-        correctAnswers: 0,
-        lastPracticedAt: null,
-      },
+        // Điểm số luyện nói Kaiwa ({ [dialogueId]: highestScore })
+        kaiwa_scores: {},
 
-      setCurrentLesson: (lessonId) => {
-        const numericId = parseInt(lessonId, 10);
-        if (numericId >= 1 && numericId <= 15) {
-          set({ current_lesson: numericId });
-        }
-      },
+        // Thống kê luyện bảng chữ cái Kana
+        kana_practice: {
+          totalPracticed: 0,
+          correctAnswers: 0,
+          lastPracticedAt: null,
+        },
 
-      logActivity: (count = 1, dateStr = getTodayDateString()) => {
-        const history = { ...(get().activity_history || {}) };
-        history[dateStr] = (history[dateStr] || 0) + count;
-        set({ activity_history: history });
-      },
+        // Hàng đợi đồng bộ Offline-to-Online (P1.1 -> P2.1)
+        sync_queue: [],
+        last_synced_at: null,
+        updated_at: null,
 
-      recordKaiwaScore: (dialogueId, score) => {
-        if (!dialogueId) return;
-        const currentScores = { ...(get().kaiwa_scores || {}) };
-        const existing = currentScores[dialogueId] || 0;
-        if (score > existing) {
-          currentScores[dialogueId] = score;
-        }
-        set({ kaiwa_scores: currentScores });
-        get().logActivity(1);
-        get().updateActivityStreak();
-      },
+        enqueueSyncEvent: (opInput) => {
+          pushSync(opInput);
+        },
 
-      recordKanaPractice: (correctCount = 1, totalCount = 1) => {
-        const current = get().kana_practice || { totalPracticed: 0, correctAnswers: 0 };
-        set({
-          kana_practice: {
+        clearSyncedEvents: (ackedEventIds = [], syncedAt = new Date().toISOString()) => {
+          const ackedSet = new Set(ackedEventIds);
+          set((state) => ({
+            sync_queue: (state.sync_queue || []).filter((op) => !ackedSet.has(op.eventId)),
+            last_synced_at: syncedAt,
+          }));
+        },
+
+        flushPendingSync: async () => {
+          return flushSyncQueue({
+            getState: get,
+            getHighscores: readHighscoresSnapshotSafe,
+            getSettings: () => ({
+              showFurigana: useSettingsStore.getState().showFurigana,
+            }),
+            onSynced: (ackedIds, syncedAt) => {
+              get().clearSyncedEvents(ackedIds, syncedAt);
+            },
+          });
+        },
+
+        setCurrentLesson: (lessonId) => {
+          const numericId = parseInt(lessonId, 10);
+          const maxLessons = getMaxLessonIdSync();
+          if (numericId >= 1 && numericId <= maxLessons && numericId !== get().current_lesson) {
+            set({ current_lesson: numericId });
+            pushSync({
+              entityType: 'profile_state',
+              entityId: 'current_lesson',
+              action: 'UPSERT',
+              payload: { current_lesson: numericId },
+            });
+          }
+        },
+
+        logActivity: (count = 1, dateStr = getTodayDateString()) => {
+          const history = { ...(get().activity_history || {}) };
+          history[dateStr] = (history[dateStr] || 0) + count;
+          set({ activity_history: history });
+          pushSync({
+            entityType: 'activity_history',
+            entityId: dateStr,
+            action: 'UPSERT',
+            payload: { date: dateStr, count: history[dateStr] },
+          });
+        },
+
+        recordKaiwaScore: (dialogueId, score) => {
+          if (!dialogueId) return;
+          const canonicalId = toCanonicalKaiwaId(dialogueId);
+          const currentScores = { ...(get().kaiwa_scores || {}) };
+          const existing = currentScores[canonicalId] ?? currentScores[dialogueId] ?? 0;
+          if (dialogueId !== canonicalId) {
+            delete currentScores[dialogueId];
+          }
+          const finalScore = score > existing ? score : existing;
+          currentScores[canonicalId] = finalScore;
+          set({ kaiwa_scores: currentScores });
+          pushSync({
+            entityType: 'kaiwa_score',
+            entityId: canonicalId,
+            action: 'UPSERT',
+            payload: { id: canonicalId, score: finalScore },
+          });
+          get().logActivity(1);
+          get().updateActivityStreak();
+        },
+
+        recordKanaPractice: (correctCount = 1, totalCount = 1) => {
+          const current = get().kana_practice || { totalPracticed: 0, correctAnswers: 0 };
+          const nextKana = {
             totalPracticed: (current.totalPracticed || 0) + totalCount,
             correctAnswers: (current.correctAnswers || 0) + correctCount,
             lastPracticedAt: new Date().toISOString(),
-          },
-        });
-        get().logActivity(1);
-        get().updateActivityStreak();
-      },
+          };
+          set({ kana_practice: nextKana });
+          pushSync({
+            entityType: 'kana_practice',
+            entityId: 'summary',
+            action: 'UPSERT',
+            payload: nextKana,
+          });
+          get().logActivity(1);
+          get().updateActivityStreak();
+        },
 
-      syncStreakWithToday: () => {
-        const current = get().daily_streak;
-        const synced = computeSyncedStreak(current);
-        if (
-          !current ||
-          synced.count !== current.count ||
-          synced.lastActiveDate !== current.lastActiveDate ||
-          synced.bestStreak !== current.bestStreak
-        ) {
-          set({ daily_streak: synced });
-        }
-      },
+        syncStreakWithToday: () => {
+          const current = get().daily_streak;
+          const synced = computeSyncedStreak(current);
+          if (
+            !current ||
+            synced.count !== current.count ||
+            synced.lastActiveDate !== current.lastActiveDate ||
+            synced.bestStreak !== current.bestStreak
+          ) {
+            set({ daily_streak: synced });
+          }
+        },
 
-      updateActivityStreak: () => {
-        const { daily_streak } = get();
-        const updated = calculateStreak(daily_streak?.lastActiveDate, daily_streak?.count || 0);
-        set({
-          daily_streak: {
+        updateActivityStreak: () => {
+          const { daily_streak } = get();
+          const updated = calculateStreak(daily_streak?.lastActiveDate, daily_streak?.count || 0);
+          const nextStreak = {
             count: updated.count,
             lastActiveDate: updated.lastDate,
             bestStreak: Math.max(daily_streak?.bestStreak || 0, updated.count),
-          },
-        });
+          };
+          set({ daily_streak: nextStreak });
+          pushSync({
+            entityType: 'daily_streak',
+            entityId: 'default',
+            action: 'UPSERT',
+            payload: nextStreak,
+          });
 
-        // Đồng thời ghi nhận vào activity_history ngày hôm nay
-        const today = getTodayDateString();
-        const history = { ...(get().activity_history || {}) };
-        if (!history[today]) {
-          history[today] = 1;
-          set({ activity_history: history });
-        }
-      },
+          // Đồng thời ghi nhận vào activity_history ngày hôm nay
+          const today = getTodayDateString();
+          const history = { ...(get().activity_history || {}) };
+          if (!history[today]) {
+            history[today] = 1;
+            set({ activity_history: history });
+          }
+        },
 
-      /**
-       * Chăm sóc & Tưới nước cho cây Bonsai Sakura
-       * @returns {boolean} true nếu tưới thành công, false nếu hôm nay đã tưới rồi
-       */
-      waterBonsai: () => {
-        const today = getTodayDateString();
-        const { bonsai_state } = get();
+        /**
+         * Chăm sóc & Tưới nước cho cây Bonsai Sakura
+         * @returns {boolean} true nếu tưới thành công, false nếu hôm nay đã tưới rồi
+         */
+        waterBonsai: () => {
+          const today = getTodayDateString();
+          const { bonsai_state } = get();
 
-        if (bonsai_state?.lastWateredDate === today) {
-          return false;
-        }
+          if (bonsai_state?.lastWateredDate === today) {
+            return false;
+          }
 
-        set({
-          bonsai_state: {
+          const nextBonsai = {
             lastWateredDate: today,
             waterCount: ((bonsai_state && bonsai_state.waterCount) || 0) + 1,
-          },
-        });
-
-        get().updateActivityStreak();
-        return true;
-      },
-
-      /**
-       * Ghi nhận một mục trả lời sai vào Sổ Tay Điểm Yếu (Mistake Vault)
-       * Tự động tra cứu từ điển & chuẩn hóa Canonical ID để tránh trùng lặp key giữa rawId và entry.id
-       * @param {Object|string} item Thông tin từ vựng / ngữ pháp hoặc mã ID
-       */
-      recordMistake: (item) => {
-        if (!item) return;
-        const vault = healMistakeVault(get().mistake_vault);
-        const rawId =
-          typeof item === 'string'
-            ? item
-            : item.id || item.kanji || item.hiragana || item.character || item.text;
-        if (!rawId) return;
-
-        const matched = findDictionaryItem(item) || findDictionaryItem(rawId);
-        const canonicalTargetId =
-          (matched && matched.id) || (typeof item === 'object' && item.id) || rawId;
-        const existing = vault[canonicalTargetId] || vault[rawId] || null;
-
-        const entry = createMistakeVaultEntry(item, existing);
-        if (!entry) return;
-
-        if (rawId !== entry.id) {
-          delete vault[rawId];
-        }
-        if (canonicalTargetId !== entry.id) {
-          delete vault[canonicalTargetId];
-        }
-        vault[entry.id] = entry;
-        set({ mistake_vault: vault });
-      },
-
-      /**
-       * Ghi nhận khi học viên ôn tập đúng một mục trong Hộp Cứu Hộ
-       * Khi trả lời đúng liên tiếp đạt đủ số lần sai (wrongCount), từ đó được coi là Tốt Nghiệp và xóa khỏi Vault
-       * @param {string|number} id ID của item
-       * @returns {boolean} true nếu tốt nghiệp (đạt đủ số lần đúng bằng số lần sai), false nếu chưa
-       */
-      recordRescueSuccess: (id) => {
-        if (!id) return false;
-        const vault = healMistakeVault(get().mistake_vault);
-        const matched = findDictionaryItem(id);
-        const targetKey = vault[id]
-          ? id
-          : matched?.id && vault[matched.id]
-            ? matched.id
-            : null;
-        if (!targetKey) return false;
-
-        const existing = vault[targetKey];
-        const targetCorrect = Math.max(1, existing.wrongCount || 1);
-        const nextCorrect = (existing.consecutiveCorrect || 0) + 1;
-        let isGraduated = false;
-
-        if (nextCorrect >= targetCorrect) {
-          delete vault[targetKey];
-          if (id !== targetKey) delete vault[id];
-          isGraduated = true;
-        } else {
-          vault[targetKey] = {
-            ...existing,
-            consecutiveCorrect: nextCorrect,
-            lastReviewedAt: new Date().toISOString(),
           };
-        }
+          set({ bonsai_state: nextBonsai });
+          pushSync({
+            entityType: 'bonsai_state',
+            entityId: 'default',
+            action: 'UPSERT',
+            payload: nextBonsai,
+          });
 
-        set({ mistake_vault: vault });
-        get().updateActivityStreak();
-        return isGraduated;
-      },
+          get().updateActivityStreak();
+          return true;
+        },
 
-      /**
-       * Xóa thủ công 1 mục khỏi Hộp Cứu Hộ
-       */
-      clearMistake: (id) => {
-        if (!id) return;
-        const vault = healMistakeVault(get().mistake_vault);
-        const matched = findDictionaryItem(id);
-        delete vault[id];
-        if (matched?.id && matched.id !== id) {
-          delete vault[matched.id];
-        }
-        set({ mistake_vault: vault });
-      },
+        /**
+         * Ghi nhận một mục trả lời sai vào Sổ Tay Điểm Yếu (Mistake Vault)
+         * Tự động tra cứu từ điển & chuẩn hóa Canonical ID để tránh trùng lặp key giữa rawId và entry.id
+         * @param {Object|string} item Thông tin từ vựng / ngữ pháp hoặc mã ID
+         */
+        recordMistake: (item) => {
+          if (!item) return;
+          const vault = healMistakeVault(get().mistake_vault);
+          const rawId =
+            typeof item === 'string'
+              ? item
+              : item.id || item.kanji || item.hiragana || item.character || item.text;
+          if (!rawId) return;
 
-      /**
-       * Xóa sạch toàn bộ Hộp Cứu Hộ
-       */
-      clearAllMistakes: () => {
-        set({ mistake_vault: {} });
-      },
+          const matched = findDictionaryItem(item) || findDictionaryItem(rawId);
+          const canonicalTargetId =
+            (matched && matched.id) ||
+            toCanonicalId(
+              (typeof item === 'object' && item.id) || rawId,
+              typeof item === 'object' ? item.type || null : null,
+              { charToIdMap: getKanjiCharMapSync() }
+            );
+          const existing = vault[canonicalTargetId] || vault[rawId] || null;
 
-      /**
-       * Đánh dấu đã học / chưa học nhanh (Toggle)
-       */
-      toggleLearnedItem: (id, type = 'vocab') => {
-        if (!id) return;
-        const currentItems = { ...get().learned_items };
-        const exists = Boolean(currentItems[id]);
+          const entry = createMistakeVaultEntry(item, existing);
+          if (!entry) return;
 
-        if (exists) {
-          delete currentItems[id];
-        } else {
-          currentItems[id] = {
+          if (rawId !== entry.id) {
+            delete vault[rawId];
+          }
+          if (canonicalTargetId !== entry.id) {
+            delete vault[canonicalTargetId];
+          }
+          vault[entry.id] = entry;
+          set({ mistake_vault: vault });
+          pushSync({
+            entityType: 'mistake_vault',
+            entityId: entry.id,
+            action: 'UPSERT',
+            payload: entry,
+          });
+        },
+
+        /**
+         * Ghi nhận khi học viên ôn tập đúng một mục trong Hộp Cứu Hộ
+         * Khi trả lời đúng liên tiếp đạt đủ số lần sai (wrongCount), từ đó được coi là Tốt Nghiệp và xóa khỏi Vault
+         * @param {string|number} id ID của item
+         * @returns {boolean} true nếu tốt nghiệp (đạt đủ số lần đúng bằng số lần sai), false nếu chưa
+         */
+        recordRescueSuccess: (id) => {
+          if (!id) return false;
+          const vault = healMistakeVault(get().mistake_vault);
+          const matched = findDictionaryItem(id);
+          const canonicalGuess = toCanonicalId(id, null, { charToIdMap: getKanjiCharMapSync() });
+          const targetKey = vault[id]
+            ? id
+            : matched?.id && vault[matched.id]
+              ? matched.id
+              : vault[canonicalGuess]
+                ? canonicalGuess
+                : null;
+          if (!targetKey) return false;
+
+          const existing = vault[targetKey];
+          const targetCorrect = Math.max(1, existing.wrongCount || 1);
+          const nextCorrect = (existing.consecutiveCorrect || 0) + 1;
+          let isGraduated = false;
+
+          if (nextCorrect >= targetCorrect) {
+            delete vault[targetKey];
+            if (id !== targetKey) delete vault[id];
+            isGraduated = true;
+          } else {
+            vault[targetKey] = {
+              ...existing,
+              consecutiveCorrect: nextCorrect,
+              lastReviewedAt: new Date().toISOString(),
+            };
+          }
+
+          set({ mistake_vault: vault });
+          pushSync({
+            entityType: 'mistake_vault',
+            entityId: targetKey,
+            action: isGraduated ? 'DELETE' : 'UPSERT',
+            payload: isGraduated ? { id: targetKey } : vault[targetKey],
+          });
+          get().updateActivityStreak();
+          return isGraduated;
+        },
+
+        /**
+         * Xóa thủ công 1 mục khỏi Hộp Cứu Hộ
+         */
+        clearMistake: (id) => {
+          if (!id) return;
+          const vault = healMistakeVault(get().mistake_vault);
+          const matched = findDictionaryItem(id);
+          const canonicalGuess = toCanonicalId(id, null, { charToIdMap: getKanjiCharMapSync() });
+          delete vault[id];
+          if (matched?.id && matched.id !== id) {
+            delete vault[matched.id];
+          }
+          if (canonicalGuess && canonicalGuess !== id) {
+            delete vault[canonicalGuess];
+          }
+          set({ mistake_vault: vault });
+          pushSync({
+            entityType: 'mistake_vault',
+            entityId: matched?.id || canonicalGuess || String(id),
+            action: 'DELETE',
+            payload: { id: matched?.id || canonicalGuess || String(id) },
+          });
+        },
+
+        /**
+         * Xóa sạch toàn bộ Hộp Cứu Hộ
+         */
+        clearAllMistakes: () => {
+          set({ mistake_vault: {} });
+          pushSync({
+            entityType: 'mistake_vault',
+            entityId: 'ALL',
+            action: 'RESET',
+            payload: {},
+          });
+        },
+
+        /**
+         * Đánh dấu đã học / chưa học nhanh (Toggle)
+         */
+        toggleLearnedItem: (id, type = 'vocab') => {
+          if (!id) return;
+          const matched = findDictionaryItem(id);
+          const canonicalId =
+            (matched && matched.id) || toCanonicalId(id, type, { charToIdMap: getKanjiCharMapSync() });
+          const currentItems = { ...get().learned_items };
+          const exists = Boolean(currentItems[canonicalId] || currentItems[id]);
+
+          if (exists) {
+            delete currentItems[canonicalId];
+            if (id !== canonicalId) delete currentItems[id];
+          } else {
+            currentItems[canonicalId] = {
+              type,
+              repetition: 0,
+              interval: 0,
+              easinessFactor: 2.5,
+              nextReviewDate: getTodayDateString(),
+              learnedAt: new Date().toISOString(),
+            };
+          }
+
+          set({ learned_items: currentItems });
+          pushSync({
+            entityType: 'learned_item',
+            entityId: canonicalId,
+            action: exists ? 'DELETE' : 'UPSERT',
+            payload: exists ? { id: canonicalId } : currentItems[canonicalId],
+          });
+
+          if (!exists) {
+            get().updateActivityStreak();
+          }
+        },
+
+        /**
+         * Đánh dấu đã nhớ / chưa nhớ một chữ Hán (Kanji)
+         * @param {string} kanjiId ID chữ Hán (vd: 'K001', 'k_1' hoặc chữ Kanji)
+         */
+        toggleKanjiLearned: (kanjiId) => {
+          if (!kanjiId) return;
+          const canonicalId = toCanonicalKanjiId(kanjiId, getKanjiCharMapSync());
+          const current = { ...(get().kanji_learned || {}) };
+          const exists = Boolean(current[canonicalId] || current[kanjiId]);
+
+          if (exists) {
+            delete current[canonicalId];
+            if (kanjiId !== canonicalId) delete current[kanjiId];
+          } else {
+            current[canonicalId] = {
+              learnedAt: new Date().toISOString(),
+            };
+          }
+
+          set({ kanji_learned: current });
+          pushSync({
+            entityType: 'kanji_learned',
+            entityId: canonicalId,
+            action: exists ? 'DELETE' : 'UPSERT',
+            payload: exists ? { id: canonicalId } : current[canonicalId],
+          });
+          if (!exists) {
+            get().updateActivityStreak();
+          }
+        },
+
+        /**
+         * Nhập toàn bộ dữ liệu sao lưu từ file JSON kèm Schema Guard (bao gồm Sakura Match & Settings)
+         * @param {Object} importedData Dữ liệu backup JSON
+         * @returns {boolean} true nếu import thành công
+         */
+        importAllData: (importedData) => {
+          const check = validateAndSanitizeBackup(importedData);
+          if (!check.valid) {
+            return false;
+          }
+
+          const safe = check.data;
+          const nowIso = new Date().toISOString();
+
+          set({
+            learned_items: safe.learned_items ?? {},
+            kanji_learned: safe.kanji_learned ?? {},
+            mistake_vault: safe.mistake_vault ?? {},
+            bonsai_state: safe.bonsai_state ?? { lastWateredDate: null, waterCount: 0 },
+            daily_streak: safe.daily_streak ?? { count: 0, lastActiveDate: null, bestStreak: 0 },
+            current_lesson: safe.current_lesson ?? 1,
+            activity_history: safe.activity_history ?? {},
+            kaiwa_scores: safe.kaiwa_scores ?? {},
+            kana_practice: safe.kana_practice ?? {
+              totalPracticed: 0,
+              correctAnswers: 0,
+              lastPracticedAt: null,
+            },
+            sync_queue: enqueueSyncOperation(
+              safe.sync_queue ?? [],
+              createSyncOperation({
+                entityType: 'system',
+                entityId: 'import_restore',
+                action: 'UPSERT',
+                payload: { restoredAt: nowIso },
+              })
+            ),
+            updated_at: nowIso,
+          });
+
+          if (safe.sakura_match_highscores !== undefined && typeof localStorage !== 'undefined') {
+            try {
+              localStorage.setItem(
+                SAKURA_HIGHSCORE_STORAGE_KEY,
+                JSON.stringify(safe.sakura_match_highscores)
+              );
+              notifyHighscoresUpdated();
+            } catch {
+              // Bỏ qua nếu trình duyệt chặn storage
+            }
+          }
+
+          if (safe.settings !== undefined) {
+            useSettingsStore.getState().setFurigana(safe.settings.showFurigana);
+          }
+
+          return true;
+        },
+
+        /**
+         * Đặt lại toàn bộ tiến độ học tập (bao gồm cả kỷ lục Sakura Match & cài đặt Furigana)
+         */
+        resetAllProgress: () => {
+          const resetOp = createSyncOperation({
+            entityType: 'system',
+            entityId: 'factory_reset',
+            action: 'RESET',
+            payload: {},
+          });
+          set({
+            learned_items: {},
+            kanji_learned: {},
+            current_lesson: 1,
+            daily_streak: {
+              count: 0,
+              lastActiveDate: null,
+              bestStreak: 0,
+            },
+            bonsai_state: {
+              lastWateredDate: null,
+              waterCount: 0,
+            },
+            mistake_vault: {},
+            activity_history: {},
+            kaiwa_scores: {},
+            kana_practice: {
+              totalPracticed: 0,
+              correctAnswers: 0,
+              lastPracticedAt: null,
+            },
+            sync_queue: [resetOp],
+            updated_at: resetOp.updatedAt,
+          });
+
+          if (typeof localStorage !== 'undefined') {
+            try {
+              localStorage.removeItem(SAKURA_HIGHSCORE_STORAGE_KEY);
+              localStorage.removeItem('sakura_match_highscores');
+              notifyHighscoresUpdated();
+            } catch {
+              // Bỏ qua nếu môi trường không có localStorage
+            }
+          }
+
+          useSettingsStore.getState().setFurigana(true);
+        },
+
+        /**
+         * Cập nhật tiến độ Spaced Repetition (SM-2) sau một phiên ôn tập
+         * Tự động liên kết với Hộp Cứu Hộ khi trả lời sai (quality < 3) hoặc sửa đúng (quality >= 4)
+         * @param {string|number} id ID của item (từ vựng / ngữ pháp)
+         * @param {string} [type='vocab'] Loại item ('vocab' | 'grammar' | 'kaiwa')
+         * @param {number} [quality=4] Điểm đánh giá độ nhớ (0-5)
+         * @param {Object} [itemData=null] Dữ liệu đối tượng để lưu vào Mistake Vault nếu sai
+         */
+        reviewItem: (id, type = 'vocab', quality = 4, itemData = null) => {
+          if (!id) return;
+          const today = getTodayDateString();
+          const matched = findDictionaryItem(itemData || id) || findDictionaryItem(id);
+          const canonicalId =
+            (matched && matched.id) || toCanonicalId(id, type, { charToIdMap: getKanjiCharMapSync() });
+          const currentItems = { ...get().learned_items };
+          const existing = currentItems[canonicalId] || currentItems[id] || {
             type,
             repetition: 0,
             interval: 0,
             easinessFactor: 2.5,
-            nextReviewDate: getTodayDateString(),
+            nextReviewDate: today,
             learnedAt: new Date().toISOString(),
           };
-        }
-
-        set({ learned_items: currentItems });
-
-        if (!exists) {
-          get().updateActivityStreak();
-        }
-      },
-
-      /**
-       * Đánh dấu đã nhớ / chưa nhớ một chữ Hán (Kanji)
-       * @param {string} kanjiId ID chữ Hán (vd: 'k_1' hoặc chữ Kanji)
-       */
-      toggleKanjiLearned: (kanjiId) => {
-        if (!kanjiId) return;
-        const current = { ...(get().kanji_learned || {}) };
-        const exists = Boolean(current[kanjiId]);
-
-        if (exists) {
-          delete current[kanjiId];
-        } else {
-          current[kanjiId] = {
-            learnedAt: new Date().toISOString(),
-          };
-        }
-
-        set({ kanji_learned: current });
-        if (!exists) {
-          get().updateActivityStreak();
-        }
-      },
-
-      /**
-       * Nhập toàn bộ dữ liệu sao lưu từ file JSON kèm Schema Guard (bao gồm Sakura Match & Settings)
-       * @param {Object} importedData Dữ liệu backup JSON
-       * @returns {boolean} true nếu import thành công
-       */
-      importAllData: (importedData) => {
-        const check = validateAndSanitizeBackup(importedData);
-        if (!check.valid) {
-          return false;
-        }
-
-        const safe = check.data;
-
-        set({
-          learned_items: safe.learned_items ?? {},
-          kanji_learned: safe.kanji_learned ?? {},
-          mistake_vault: safe.mistake_vault ?? {},
-          bonsai_state: safe.bonsai_state ?? { lastWateredDate: null, waterCount: 0 },
-          daily_streak: safe.daily_streak ?? { count: 0, lastActiveDate: null, bestStreak: 0 },
-          current_lesson: safe.current_lesson ?? 1,
-          activity_history: safe.activity_history ?? {},
-          kaiwa_scores: safe.kaiwa_scores ?? {},
-          kana_practice: safe.kana_practice ?? {
-            totalPracticed: 0,
-            correctAnswers: 0,
-            lastPracticedAt: null,
-          },
-        });
-
-        if (safe.sakura_match_highscores !== undefined) {
-          try {
-            localStorage.setItem(
-              SAKURA_HIGHSCORE_STORAGE_KEY,
-              JSON.stringify(safe.sakura_match_highscores)
-            );
-            notifyHighscoresUpdated();
-          } catch {
-            // Bỏ qua nếu trình duyệt chặn storage
+          if (id !== canonicalId) {
+            delete currentItems[id];
           }
-        }
 
-        if (safe.settings !== undefined) {
-          useSettingsStore.getState().setFurigana(safe.settings.showFurigana);
-        }
+          // Tính toán thông số SM-2 mới
+          const sm2 = calculateSM2(
+            quality,
+            existing.interval,
+            existing.repetition,
+            existing.easinessFactor
+          );
 
-        return true;
-      },
+          // Ngày ôn tập kế tiếp = Ngày hôm nay + interval (ngày)
+          const nextReviewDate = addDaysToDate(today, sm2.interval);
 
-      /**
-       * Đặt lại toàn bộ tiến độ học tập (bao gồm cả kỷ lục Sakura Match & cài đặt Furigana)
-       */
-      resetAllProgress: () => {
-        set({
-          learned_items: {},
-          kanji_learned: {},
-          current_lesson: 1,
-          daily_streak: {
-            count: 0,
-            lastActiveDate: null,
-            bestStreak: 0,
-          },
-          bonsai_state: {
-            lastWateredDate: null,
-            waterCount: 0,
-          },
-          mistake_vault: {},
-          activity_history: {},
-          kaiwa_scores: {},
-          kana_practice: {
-            totalPracticed: 0,
-            correctAnswers: 0,
-            lastPracticedAt: null,
-          },
-        });
+          currentItems[canonicalId] = {
+            ...existing,
+            ...sm2,
+            type: type || existing.type,
+            nextReviewDate,
+            lastReviewedAt: new Date().toISOString(),
+          };
 
-        try {
-          localStorage.removeItem(SAKURA_HIGHSCORE_STORAGE_KEY);
-          localStorage.removeItem('sakura_match_highscores');
-          notifyHighscoresUpdated();
-        } catch {
-          // Bỏ qua nếu môi trường không có localStorage
-        }
+          set({ learned_items: currentItems });
+          pushSync({
+            entityType: 'learned_item',
+            entityId: canonicalId,
+            action: 'UPSERT',
+            payload: currentItems[canonicalId],
+          });
 
-        useSettingsStore.getState().setFurigana(true);
-      },
+          // Tự động ghi nhận vào Mistake Vault nếu học viên đánh giá "Chưa thuộc / Khó" (quality < 3)
+          if (quality < 3) {
+            get().recordMistake(itemData || canonicalId);
+          } else if (quality >= 4) {
+            get().recordRescueSuccess(canonicalId);
+          }
 
-      /**
-       * Cập nhật tiến độ Spaced Repetition (SM-2) sau một phiên ôn tập
-       * Tự động liên kết với Hộp Cứu Hộ khi trả lời sai (quality < 3) hoặc sửa đúng (quality >= 4)
-       * @param {string|number} id ID của item (từ vựng / ngữ pháp)
-       * @param {string} [type='vocab'] Loại item ('vocab' | 'grammar' | 'kaiwa')
-       * @param {number} [quality=4] Điểm đánh giá độ nhớ (0-5)
-       * @param {Object} [itemData=null] Dữ liệu đối tượng để lưu vào Mistake Vault nếu sai
-       */
-      reviewItem: (id, type = 'vocab', quality = 4, itemData = null) => {
-        if (!id) return;
-        const today = getTodayDateString();
-        const currentItems = { ...get().learned_items };
-        const existing = currentItems[id] || {
-          type,
-          repetition: 0,
-          interval: 0,
-          easinessFactor: 2.5,
-          nextReviewDate: today,
-          learnedAt: new Date().toISOString(),
-        };
-
-        // Tính toán thông số SM-2 mới
-        const sm2 = calculateSM2(
-          quality,
-          existing.interval,
-          existing.repetition,
-          existing.easinessFactor
-        );
-
-        // Ngày ôn tập kế tiếp = Ngày hôm nay + interval (ngày)
-        const nextReviewDate = addDaysToDate(today, sm2.interval);
-
-        currentItems[id] = {
-          ...existing,
-          ...sm2,
-          type: type || existing.type,
-          nextReviewDate,
-          lastReviewedAt: new Date().toISOString(),
-        };
-
-        set({ learned_items: currentItems });
-
-        // Tự động ghi nhận vào Mistake Vault nếu học viên đánh giá "Chưa thuộc / Khó" (quality < 3)
-        if (quality < 3) {
-          get().recordMistake(itemData || id);
-        } else if (quality >= 4) {
-          get().recordRescueSuccess(id);
-        }
-
-        // Cập nhật streak học tập hàng ngày & ghi nhận activity
-        get().logActivity(1);
-        get().updateActivityStreak();
-      },
-    }),
+          // Cập nhật streak học tập hàng ngày & ghi nhận activity
+          get().logActivity(1);
+          get().updateActivityStreak();
+        },
+      };
+    },
     {
       name: 'nihongo_progress_storage_v1',
-      storage: createJSONStorage(() => localStorage),
-      version: 1,
+      storage: createJSONStorage(() =>
+        typeof localStorage !== 'undefined' ? localStorage : undefined
+      ),
+      version: 2,
+      migrate: (persistedState) => {
+        if (!persistedState || typeof persistedState !== 'object') return persistedState;
+        return migrateStateToCanonicalIds(persistedState);
+      },
       onRehydrateStorage: () => (state) => {
         if (state) {
-          state.mistake_vault = healMistakeVault(state.mistake_vault);
+          const migrated = migrateStateToCanonicalIds({
+            learned_items: state.learned_items,
+            kanji_learned: state.kanji_learned,
+            mistake_vault: state.mistake_vault,
+            kaiwa_scores: state.kaiwa_scores,
+          });
+          if (migrated.learned_items) state.learned_items = migrated.learned_items;
+          if (migrated.kanji_learned) state.kanji_learned = migrated.kanji_learned;
+          if (migrated.mistake_vault) state.mistake_vault = migrated.mistake_vault;
+          if (migrated.kaiwa_scores) state.kaiwa_scores = migrated.kaiwa_scores;
           state.daily_streak = computeSyncedStreak(state.daily_streak);
           if (!state.kanji_learned) {
             state.kanji_learned = {};
@@ -930,6 +1143,13 @@ export const useProgressStore = create(
               correctAnswers: 0,
               lastPracticedAt: null,
             };
+          }
+          state.sync_queue = sanitizeSyncQueue(state.sync_queue);
+          if (state.last_synced_at === undefined) {
+            state.last_synced_at = null;
+          }
+          if (state.updated_at === undefined) {
+            state.updated_at = null;
           }
         }
       },

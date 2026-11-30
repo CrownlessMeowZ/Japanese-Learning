@@ -1,8 +1,8 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { KaiwaCard } from './KaiwaCard';
 import { useAudioPlayer } from '../../hooks/useAudioPlayer';
-
-import { kaiwaData } from '../../data/kaiwaData';
+import { useAsyncService } from '../../hooks/useAsyncService';
+import { getLessonKaiwa, getLessonKaiwaSync } from '../../services/contentService';
 
 /**
  * KaiwaScreen Component
@@ -30,11 +30,17 @@ export const KaiwaScreen = ({ lessonId, kaiwaList = [], onBack }) => {
     };
   }, [stopAudio]);
 
-  // Dữ liệu hiển thị (kết hợp data truyền vào hoặc fallback theo lessonId)
+  const { data: fetchedKaiwa } = useAsyncService(
+    () => (kaiwaList && kaiwaList.length > 0 ? Promise.resolve(kaiwaList) : getLessonKaiwa(lessonId)),
+    [lessonId, kaiwaList],
+    () => (kaiwaList && kaiwaList.length > 0 ? kaiwaList : getLessonKaiwaSync(lessonId))
+  );
+
+  // Dữ liệu hiển thị (kết hợp data truyền vào hoặc tải qua Content Service theo lessonId)
   const items = useMemo(() => {
     if (kaiwaList && kaiwaList.length > 0) return kaiwaList;
-    return kaiwaData[lessonId] || kaiwaData[String(lessonId)] || [];
-  }, [lessonId, kaiwaList]);
+    return Array.isArray(fetchedKaiwa) ? fetchedKaiwa : [];
+  }, [kaiwaList, fetchedKaiwa]);
 
   // Categories filter
   const categories = useMemo(() => {

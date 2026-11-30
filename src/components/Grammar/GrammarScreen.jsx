@@ -1,6 +1,12 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useMemo } from 'react';
 import { GrammarCard } from './GrammarCard';
 import { useAudioPlayer } from '../../hooks/useAudioPlayer';
+import { useAsyncService } from '../../hooks/useAsyncService';
+import {
+  getLessonGrammar,
+  getLessonGrammarSync,
+  getCurriculumMetaSync,
+} from '../../services/contentService';
 
 /**
  * GrammarScreen Component
@@ -8,6 +14,18 @@ import { useAudioPlayer } from '../../hooks/useAudioPlayer';
  */
 export const GrammarScreen = ({ lessonId, grammarList = [], onBack }) => {
   const { stopAudio } = useAudioPlayer();
+  const { totalLessons } = getCurriculumMetaSync();
+
+  const { data: fetchedGrammar } = useAsyncService(
+    () => (grammarList && grammarList.length > 0 ? Promise.resolve(grammarList) : getLessonGrammar(lessonId)),
+    [lessonId, grammarList],
+    () => (grammarList && grammarList.length > 0 ? grammarList : getLessonGrammarSync(lessonId))
+  );
+
+  const resolvedGrammarList = useMemo(() => {
+    if (grammarList && grammarList.length > 0) return grammarList;
+    return Array.isArray(fetchedGrammar) ? fetchedGrammar : [];
+  }, [grammarList, fetchedGrammar]);
 
   // Dọn dẹp âm thanh khi rời khỏi màn hình Ngữ pháp
   useEffect(() => {
@@ -26,7 +44,7 @@ export const GrammarScreen = ({ lessonId, grammarList = [], onBack }) => {
         <div style={styles.metaInfo}>
           <span style={styles.lessonBadge}>Bài {lessonId}</span>
           <span style={{ color: '#718096', fontSize: '0.9rem', fontWeight: '600' }}>
-            {grammarList.length} cấu trúc ngữ pháp
+            {resolvedGrammarList.length} cấu trúc ngữ pháp
           </span>
         </div>
       </div>
@@ -42,12 +60,12 @@ export const GrammarScreen = ({ lessonId, grammarList = [], onBack }) => {
       </div>
 
       {/* Empty Fallback State */}
-      {grammarList.length === 0 ? (
+      {resolvedGrammarList.length === 0 ? (
         <div style={styles.emptyCard}>
           <span style={{ fontSize: '3rem' }}>🌱</span>
           <h3 style={{ color: '#2d3748', margin: '14px 0 6px' }}>Đang cập nhật dữ liệu ngữ pháp</h3>
           <p style={{ color: '#718096', fontSize: '0.95rem', maxWidth: '440px', margin: '0 auto 20px' }}>
-            Nội dung ngữ pháp cho Bài {lessonId} đang được hoàn thiện. Bạn có thể chọn bài học khác từ Bài 1 đến Bài 15.
+            Nội dung ngữ pháp cho Bài {lessonId} đang được hoàn thiện. Bạn có thể chọn bài học khác từ Bài 1 đến Bài {totalLessons}.
           </p>
           <button style={styles.primaryBtn} onClick={onBack}>
             Quay về Dashboard
@@ -56,7 +74,7 @@ export const GrammarScreen = ({ lessonId, grammarList = [], onBack }) => {
       ) : (
         /* Vertical Scrollable Grammar List */
         <div style={styles.list}>
-          {grammarList.map((item, idx) => (
+          {resolvedGrammarList.map((item, idx) => (
             <GrammarCard
               key={item.id || item.grammar_id || idx}
               item={item}

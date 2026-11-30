@@ -110,6 +110,37 @@ self.addEventListener('fetch', (event) => {
   }
 
   const isHashedAsset = isSameOrigin && requestUrl.pathname.includes('/assets/');
+  const isNavigation =
+    isSameOrigin &&
+    (event.request.mode === 'navigate' ||
+      Boolean(event.request.headers.get('accept')?.includes('text/html')));
+
+  // Chiến lược App Shell cho BrowserRouter: mọi route con đều quy về ./index.html
+  if (isNavigation) {
+    event.respondWith(
+      (async () => {
+        const shellUrl = getScopeUrl('./index.html');
+        try {
+          const networkResponse = await fetch(shellUrl, { cache: 'no-cache' });
+          if (
+            networkResponse &&
+            networkResponse.status === 200 &&
+            networkResponse.type === 'basic'
+          ) {
+            const cache = await caches.open(CACHE_NAME);
+            cache.put(shellUrl, networkResponse.clone());
+          }
+          return networkResponse;
+        } catch {
+          const cachedHtml =
+            (await caches.match(shellUrl, { ignoreVary: true })) ||
+            (await caches.match(getScopeUrl('./'), { ignoreVary: true }));
+          return cachedHtml || Response.error();
+        }
+      })()
+    );
+    return;
+  }
 
   event.respondWith(
     matchFromCache(event.request, requestUrl, isSameOrigin).then((cachedResponse) => {

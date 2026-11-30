@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
-import { vocabularyData } from '../../data/vocabulary';
+import { getLessonVocabularySync, getCurriculumMetaSync } from '../../services/contentService';
 import { MatchCard } from './MatchCard';
 import { MatchVictoryModal } from './MatchVictoryModal';
 import { MatchHighscoreModal } from './MatchHighscoreModal';
@@ -24,22 +24,18 @@ export const SakuraMatchScreen = ({ initialLessonId = null, onBack }) => {
   const [gameState, setGameState] = useState(() => (initialLessonId ? 'playing' : 'lobby'));
   
   const currentConfig = DIFFICULTY_CONFIG[difficulty];
+  const { totalLessons } = getCurriculumMetaSync();
 
-  // Lấy danh sách từ vựng theo bài học đã chọn
+  // Lấy danh sách từ vựng theo bài học đã chọn qua Content Service
   const vocabPool = useMemo(() => {
     if (!selectedLesson) return [];
-    if (selectedLesson === 'all') {
-      return Object.values(vocabularyData).flat();
-    }
-    return vocabularyData[String(selectedLesson)] || [];
+    return getLessonVocabularySync(selectedLesson);
   }, [selectedLesson]);
 
   const [cards, setCards] = useState(() => (
     initialLessonId
       ? generateCardsFromPool(
-          initialLessonId === 'all'
-            ? Object.values(vocabularyData).flat()
-            : (vocabularyData[String(initialLessonId)] || []),
+          getLessonVocabularySync(initialLessonId),
           currentConfig.pairs
         )
       : []
@@ -116,9 +112,7 @@ export const SakuraMatchScreen = ({ initialLessonId = null, onBack }) => {
       setDifficulty(targetDiff);
     }
     const newCfg = DIFFICULTY_CONFIG[targetDiff] || currentConfig;
-    const newPool = lsId === 'all'
-      ? Object.values(vocabularyData).flat()
-      : (vocabularyData[String(lsId)] || []);
+    const newPool = getLessonVocabularySync(lsId);
     initGame(newPool, newCfg);
   };
 
@@ -381,7 +375,7 @@ export const SakuraMatchScreen = ({ initialLessonId = null, onBack }) => {
             border: '1px solid #fbcfe8',
             whiteSpace: 'nowrap'
           }}>
-            {selectedLesson === 'all' ? '🌸 Toàn Bộ 15 Bài' : `Bài ${selectedLesson}`} • {currentConfig.name}
+            {selectedLesson === 'all' ? `🌸 Toàn Bộ ${totalLessons} Bài` : `Bài ${selectedLesson}`} • {currentConfig.name}
           </span>
         </div>
 

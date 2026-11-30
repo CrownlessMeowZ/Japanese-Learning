@@ -1,5 +1,5 @@
 import React from 'react';
-import { vocabularyData } from '../../data/vocabulary';
+import { getCurriculumMetaSync } from '../../services/contentService';
 import { MatchHighscoreModal } from './MatchHighscoreModal';
 import { DIFFICULTY_CONFIG, getHighscoreItem } from './matchUtils';
 
@@ -16,7 +16,7 @@ export const MatchLobbyView = ({
   handleSelectLesson,
 }) => {
   const currentConfig = DIFFICULTY_CONFIG[difficulty] || DIFFICULTY_CONFIG.normal;
-  const allVocabCount = Object.values(vocabularyData).flat().length;
+  const { totalLessons, totalVocabulary: allVocabCount, lessons } = getCurriculumMetaSync();
 
   return (
     <div className="match-container" style={{ maxWidth: '880px', margin: '0 auto', padding: '16px' }}>
@@ -127,7 +127,7 @@ export const MatchLobbyView = ({
         </div>
       </div>
 
-      {/* Special Banner: Đại Chiến Toàn Bộ 15 Bài */}
+      {/* Special Banner: Đại Chiến Toàn Bộ Bài Học */}
       <div style={{
         padding: '18px 20px',
         backgroundColor: '#fff0f6',
@@ -144,11 +144,11 @@ export const MatchLobbyView = ({
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
             <span style={{ fontSize: '1.3rem' }}>👑</span>
             <span style={{ fontSize: '1.1rem', fontWeight: '900', color: '#be185d' }}>
-              Đại Chiến Toàn Bộ 15 Bài
+              Đại Chiến Toàn Bộ {totalLessons} Bài
             </span>
           </div>
           <div style={{ fontSize: '0.84rem', color: '#64748b', marginTop: '4px' }}>
-            Xáo trộn ngẫu nhiên từ vựng trong tất cả 15 bài học ({allVocabCount} từ)
+            Xáo trộn ngẫu nhiên từ vựng trong tất cả {totalLessons} bài học ({allVocabCount} từ)
             {getHighscoreItem(highscores, difficulty, 'all').highScore ? ` • Kỷ lục (${currentConfig.name}): ${getHighscoreItem(highscores, difficulty, 'all').highScore}đ` : ''}
           </div>
         </div>
@@ -173,14 +173,13 @@ export const MatchLobbyView = ({
         </button>
       </div>
 
-      {/* Grid 15 Lessons */}
+      {/* Grid Lessons */}
       <div style={{
         display: 'grid',
         gridTemplateColumns: 'repeat(auto-fill, minmax(170px, 1fr))',
         gap: '12px'
       }}>
-        {Array.from({ length: 15 }, (_, i) => i + 1).map((num) => {
-          const vocabCount = vocabularyData[String(num)]?.length || 0;
+        {lessons.map(({ lessonId: num, vocabCount }) => {
           const hs = getHighscoreItem(highscores, difficulty, String(num));
           const hasScore = Boolean(hs?.highScore);
 

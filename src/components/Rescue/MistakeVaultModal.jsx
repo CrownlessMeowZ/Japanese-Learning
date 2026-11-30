@@ -1,8 +1,7 @@
 import React, { useState, useMemo, useCallback, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { findDictionaryItem } from '../../store/progressStore';
-
-const ITEM_ID_CODE_REGEX = /^(?:L\d+_(?:G)?\d+|grammar_L\d+_\d+)$/i;
+import { isCanonicalOrLegacyId } from '../../utils/canonicalIds';
 
 /**
  * MistakeVaultModal - Sổ Tay Điểm Yếu & Hộp Cứu Hộ Luyện Tập
@@ -74,8 +73,8 @@ export const MistakeVaultModal = ({
     return Object.values(mistakeVault || {})
       .map((item) => {
         if (!item) return item;
-        // Defensive: nếu text trùng với id hoặc là mã ID (vd: L1_48, L01_G01), tự tra cứu từ điển để khôi phục chữ Kanji/Hiragana
-        if (item.text === item.id || ITEM_ID_CODE_REGEX.test(item.text || '') || !item.meaning) {
+        // Defensive: nếu text trùng với id hoặc là mã ID (vd: L01_V048, L1_48, L01_G01), tự tra cứu từ điển để khôi phục chữ Kanji/Hiragana
+        if (item.text === item.id || isCanonicalOrLegacyId(item.text || '') || !item.meaning) {
           const match = findDictionaryItem(item.id) || (item.text ? findDictionaryItem(item.text) : null);
           if (match) {
             return {
@@ -96,8 +95,8 @@ export const MistakeVaultModal = ({
   // Phát âm chữ cái tiếng Nhật bằng Web Speech API
   const speakWord = useCallback((text) => {
     if (!text || !('speechSynthesis' in window)) return;
-    // Không đọc mã ID như L1_48 hoặc L01_G01
-    if (ITEM_ID_CODE_REGEX.test(text)) return;
+    // Không đọc mã ID như L01_V048, L1_48 hoặc L01_G01
+    if (isCanonicalOrLegacyId(text)) return;
     window.speechSynthesis.cancel();
     const utterance = new SpeechSynthesisUtterance(text);
     utterance.lang = 'ja-JP';

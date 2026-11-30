@@ -3,7 +3,7 @@ import {
   getSelectedKanaItems,
   getAllRowIds,
   getSeionRowIds,
-} from '../../data/kanaData';
+} from '../../services/kanaService';
 import { KanaMatrixView } from './KanaMatrixView';
 import { KanaQuizSetup } from './KanaQuizSetup';
 import { KanaSpeedTyping } from './KanaSpeedTyping';

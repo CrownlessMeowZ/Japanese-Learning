@@ -1,4 +1,5 @@
 import React, { useState, useEffect, Suspense, lazy } from 'react';
+import { Routes, Route, Navigate, useNavigate, useLocation, useParams } from 'react-router-dom';
 import { SplashScreen } from './components/Splash/SplashScreen';
 import { WelcomeScreen } from './components/Welcome/WelcomeScreen';
 import { Dashboard } from './components/Dashboard';
@@ -6,8 +7,7 @@ import { FuriganaSwitch } from './components/FuriganaSwitch';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { useDailyStreak } from './hooks/useProgress';
 import { useProgressStore } from './store/progressStore';
-import { vocabularyData } from './data/vocabulary';
-import { grammarData } from './data/grammar';
+import { getCurriculumMetaSync, isValidLessonIdSync } from './services/contentService';
 import './styles/furigana.css';
 import './styles/sakura.css';
 import './App.css';
@@ -24,12 +24,52 @@ const SakuraMatchScreen = lazy(() => import('./components/Match/SakuraMatchScree
 const StatsScreen = lazy(() => import('./components/Stats/StatsScreen').then((m) => ({ default: m.StatsScreen })));
 const BackupRestoreModal = lazy(() => import('./components/Backup/BackupRestoreModal').then((m) => ({ default: m.BackupRestoreModal })));
 
+const LessonRouteGuard = ({ render }) => {
+  const { lessonId } = useParams();
+  const parsedLessonId = Number(lessonId);
+  const isValid = isValidLessonIdSync(parsedLessonId);
+
+  useEffect(() => {
+    if (isValid) {
+      useProgressStore.getState().setCurrentLesson(parsedLessonId);
+    }
+  }, [isValid, parsedLessonId]);
+
+  if (!isValid) {
+    return <Navigate to="/dashboard" replace />;
+  }
+  return render(parsedLessonId);
+};
+
+const MatchLessonRoute = ({ onBack }) => {
+  const { lessonId } = useParams();
+  const isAll = lessonId === 'all';
+  const parsedLessonId = Number(lessonId);
+  const isValid = isAll || isValidLessonIdSync(parsedLessonId);
+
+  if (!isValid) {
+    return <Navigate to="/match" replace />;
+  }
+
+  return (
+    <SakuraMatchScreen
+      key={`match-lesson-${lessonId}`}
+      initialLessonId={isAll ? 'all' : parsedLessonId}
+      onBack={onBack}
+    />
+  );
+};
+
 /**
  * App Root Component - Sakura EdTech App
  * Quản lý Layout, Sakura Petals Animation, Glassmorphism Header,
- * Trạng thái mạng Online/Offline (PWA) và State-based Routing
+ * Trạng thái mạng Online/Offline (PWA) và URL Routing (BrowserRouter)
  */
 export default function App() {
+  const navigate = useNavigate();
+  const location = useLocation();
+  const { totalLessons } = getCurriculumMetaSync();
+
   // Trạng thái Intro Mở Đầu (SplashScreen): chỉ xuất hiện 1 lần đầu khi mở app (sessionStorage)
   // Khi reload (F5) hoặc ấn lại link sẽ không hiện lại; người dùng có thể bấm nút "✨ Intro" trên Header để xem lại bất cứ lúc nào
   const [showSplash, setShowSplash] = useState(() => {
@@ -45,13 +85,16 @@ export default function App() {
     }
   });
 
-  // State-Based Routing: Quản lý điều hướng qua state thay cho thư viện router
-  // Lợi ích: Nhẹ, không tốn tài nguyên, hoạt động 100% ổn định trên PWA Offline & GitHub Pages
-  const [currentRoute, setCurrentRoute] = useState('welcome'); // 'welcome' | 'dashboard' | 'kana' | 'kanji' | 'quiz' | 'vocab' | 'grammar' | 'kaiwa' | 'translator'
-  const [activeLessonId, setActiveLessonId] = useState(1);
   const [isBackupModalOpen, setIsBackupModalOpen] = useState(false);
   const [isOnline, setIsOnline] = useState(typeof navigator !== 'undefined' ? navigator.onLine : true);
   const dailyStreak = useDailyStreak();
+
+  // Cuộn lên đầu trang khi chuyển route
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+      window.scrollTo({ top: 0, behavior: 'auto' });
+    }
+  }, [location.pathname]);
 
   // Tự động kiểm tra & reset Streak khi mở lại app hoặc chuyển sang ngày mới
   useEffect(() => {
@@ -90,63 +133,28 @@ export default function App() {
     };
   }, []);
 
-  // Navigation handlers
-  const handleOpenWelcome = () => {
-    setCurrentRoute('welcome');
-  };
+  // Navigation handlers (URL BrowserRouter)
+  const handleOpenWelcome = () => navigate('/');
+  const handleOpenDashboard = () => navigate('/dashboard');
+  const handleOpenQuiz = (lessonId) => navigate(`/lessons/${lessonId}/quiz`);
+  const handleOpenVocab = (lessonId) => navigate(`/lessons/${lessonId}/vocab`);
+  const handleOpenGrammar = (lessonId) => navigate(`/lessons/${lessonId}/grammar`);
+  const handleOpenKaiwa = (lessonId) => navigate(`/lessons/${lessonId}/kaiwa`);
+  const handleOpenTranslator = () => navigate('/translator');
+  const handleOpenKana = () => navigate('/kana');
+  const handleOpenKanji = () => navigate('/kanji');
+  const handleOpenMatch = (lessonId = null) =>
+    navigate(lessonId !== null && lessonId !== undefined ? `/match/${lessonId}` : '/match');
+  const handleOpenStats = () => navigate('/stats');
 
-  const handleOpenDashboard = () => {
-    setCurrentRoute('dashboard');
-  };
-
-  const handleOpenQuiz = (lessonId) => {
-    setActiveLessonId(lessonId);
-    setCurrentRoute('quiz');
-  };
-
-  const handleOpenVocab = (lessonId) => {
-    setActiveLessonId(lessonId);
-    setCurrentRoute('vocab');
-  };
-
-  const handleOpenGrammar = (lessonId) => {
-    setActiveLessonId(lessonId);
-    setCurrentRoute('grammar');
-  };
-
-  const handleOpenKaiwa = (lessonId) => {
-    setActiveLessonId(lessonId);
-    setCurrentRoute('kaiwa');
-  };
-
-  const handleOpenTranslator = () => {
-    setCurrentRoute('translator');
-  };
-
-  const handleOpenKana = () => {
-    setCurrentRoute('kana');
-  };
-
-  const handleOpenKanji = () => {
-    setCurrentRoute('kanji');
-  };
-
-  const handleOpenMatch = (lessonId = 1) => {
-    setActiveLessonId(lessonId);
-    setCurrentRoute('match');
-  };
-
-  const handleOpenStats = () => {
-    setCurrentRoute('stats');
-  };
-
-  const handleBackToDashboard = () => {
-    setCurrentRoute('dashboard');
-  };
-
-  // Trích xuất dữ liệu theo lessonId
-  const quizRawQuestions = vocabularyData[String(activeLessonId)] || [];
-  const lessonGrammar = grammarData[activeLessonId] || grammarData[String(activeLessonId)] || [];
+  const path = location.pathname;
+  const isWelcomeActive = path === '/';
+  const isDashboardActive = path === '/dashboard' || path.startsWith('/lessons/');
+  const isKanaActive = path.startsWith('/kana');
+  const isKanjiActive = path.startsWith('/kanji');
+  const isTranslatorActive = path.startsWith('/translator');
+  const isMatchActive = path === '/match' || path.startsWith('/match/');
+  const isStatsActive = path.startsWith('/stats');
 
   return (
     <div className="app-container" style={{ minHeight: '100vh', backgroundColor: '#fff8fa', position: 'relative' }}>
@@ -182,7 +190,7 @@ export default function App() {
           <div style={styles.headerActions}>
             {/* Network Status Badge (Online / Offline PWA indicator) */}
             {!isOnline ? (
-              <div style={styles.offlinePill} title="Đang ở chế độ Ngoại tuyến (Offline PWA). Bạn vẫn học được đầy đủ 15 bài học!">
+              <div style={styles.offlinePill} title={`Đang ở chế độ Ngoại tuyến (Offline PWA). Bạn vẫn học được đầy đủ ${totalLessons} bài học!`}>
                 📴 Offline Mode
               </div>
             ) : null}
@@ -191,7 +199,7 @@ export default function App() {
             <button
               type="button"
               onClick={handleOpenWelcome}
-              className={`sakura-nav-btn ${currentRoute === 'welcome' ? 'active' : ''}`}
+              className={`sakura-nav-btn ${isWelcomeActive ? 'active' : ''}`}
               title="Về màn hình mở đầu giới thiệu & tính năng nổi bật"
             >
               🌸 Trang Chủ
@@ -201,8 +209,8 @@ export default function App() {
             <button
               type="button"
               onClick={handleOpenDashboard}
-              className={`sakura-nav-btn ${currentRoute === 'dashboard' ? 'active' : ''}`}
-              title="Vào lộ trình 15 bài học"
+              className={`sakura-nav-btn ${isDashboardActive ? 'active' : ''}`}
+              title={`Vào lộ trình ${totalLessons} bài học`}
             >
               📚 Khóa Học
             </button>
@@ -211,7 +219,7 @@ export default function App() {
             <button
               type="button"
               onClick={handleOpenKana}
-              className={`sakura-nav-btn ${currentRoute === 'kana' ? 'active' : ''}`}
+              className={`sakura-nav-btn ${isKanaActive ? 'active' : ''}`}
               title="Học Bảng Chữ Cái Hiragana & Katakana, Luyện phản xạ"
             >
               🔤 Bảng Chữ Cái
@@ -221,7 +229,7 @@ export default function App() {
             <button
               type="button"
               onClick={handleOpenKanji}
-              className={`sakura-nav-btn ${currentRoute === 'kanji' ? 'active' : ''}`}
+              className={`sakura-nav-btn ${isKanjiActive ? 'active' : ''}`}
               title="Học chữ Hán N5, Âm Hán Việt & Luyện viết trên Canvas"
             >
               🈸 Hán Tự
@@ -231,7 +239,7 @@ export default function App() {
             <button
               type="button"
               onClick={handleOpenTranslator}
-              className={`sakura-nav-btn ${currentRoute === 'translator' ? 'active' : ''}`}
+              className={`sakura-nav-btn ${isTranslatorActive ? 'active' : ''}`}
               title="Mở Từ Điển & Dịch Thuật AI (TTS)"
             >
               🔍 Từ Điển
@@ -241,7 +249,7 @@ export default function App() {
             <button
               type="button"
               onClick={() => handleOpenMatch(null)}
-              className={`sakura-nav-btn ${currentRoute === 'match' ? 'active' : ''}`}
+              className={`sakura-nav-btn ${isMatchActive ? 'active' : ''}`}
               title="Minigame Đấu Phản Xạ Nối Từ Vựng 60 Giây"
             >
               🌸 Sakura Match
@@ -251,7 +259,7 @@ export default function App() {
             <button
               type="button"
               onClick={handleOpenStats}
-              className={`sakura-nav-btn ${currentRoute === 'stats' ? 'active' : ''}`}
+              className={`sakura-nav-btn ${isStatsActive ? 'active' : ''}`}
               title="Trung tâm thống kê 5 kỹ năng & lịch cày cuốc 365 ngày"
             >
               📊 Thống Kê
@@ -288,10 +296,10 @@ export default function App() {
         </div>
       </header>
 
-      {/* Main Content (State-based Route Dispatcher kèm hiệu ứng chuyển tab sakura-tab-view & ErrorBoundary) */}
+      {/* Main Content (URL Route Dispatcher kèm hiệu ứng chuyển tab sakura-tab-view & ErrorBoundary) */}
       <main style={{ position: 'relative', zIndex: 1, padding: '16px 0 40px' }}>
         <ErrorBoundary
-          key={`eb-${currentRoute}-${activeLessonId ?? ''}`}
+          key={`eb-${location.pathname}`}
           level="route"
           onResetRoute={handleOpenWelcome}
         >
@@ -301,96 +309,108 @@ export default function App() {
               Đang tải dữ liệu học tập...
             </div>
           }>
-            <div key={currentRoute + (activeLessonId ? `-${activeLessonId}` : '')} className="sakura-tab-view">
-              {currentRoute === 'welcome' && (
-                <WelcomeScreen
-                  onStartLearning={handleOpenDashboard}
-                  onOpenTranslator={handleOpenTranslator}
-                  onOpenKana={handleOpenKana}
-                  onOpenKanji={handleOpenKanji}
-                  onOpenMatch={handleOpenMatch}
-                  onOpenStats={handleOpenStats}
-                  onSelectLesson={(lessonId) => {
-                    setActiveLessonId(lessonId);
-                    setCurrentRoute('vocab');
-                  }}
+            <div key={location.pathname} className="sakura-tab-view">
+              <Routes location={location}>
+                <Route
+                  path="/"
+                  element={
+                    <WelcomeScreen
+                      onStartLearning={handleOpenDashboard}
+                      onOpenTranslator={handleOpenTranslator}
+                      onOpenKana={handleOpenKana}
+                      onOpenKanji={handleOpenKanji}
+                      onOpenMatch={handleOpenMatch}
+                      onOpenStats={handleOpenStats}
+                      onSelectLesson={handleOpenVocab}
+                    />
+                  }
                 />
-              )}
 
-              {currentRoute === 'dashboard' && (
-                <Dashboard
-                  onSelectQuiz={handleOpenQuiz}
-                  onSelectVocab={handleOpenVocab}
-                  onSelectGrammar={handleOpenGrammar}
-                  onSelectKaiwa={handleOpenKaiwa}
-                  onSelectMatch={handleOpenMatch}
-                  onOpenMatch={handleOpenMatch}
-                  onOpenStats={handleOpenStats}
-                  onOpenTranslator={handleOpenTranslator}
-                  onOpenKana={handleOpenKana}
-                  onOpenKanji={handleOpenKanji}
+                <Route
+                  path="/dashboard"
+                  element={
+                    <Dashboard
+                      onSelectQuiz={handleOpenQuiz}
+                      onSelectVocab={handleOpenVocab}
+                      onSelectGrammar={handleOpenGrammar}
+                      onSelectKaiwa={handleOpenKaiwa}
+                      onSelectMatch={handleOpenMatch}
+                      onOpenMatch={handleOpenMatch}
+                      onOpenStats={handleOpenStats}
+                      onOpenTranslator={handleOpenTranslator}
+                      onOpenKana={handleOpenKana}
+                      onOpenKanji={handleOpenKanji}
+                    />
+                  }
                 />
-              )}
 
-              {currentRoute === 'stats' && (
-                <StatsScreen
-                  onBack={handleBackToDashboard}
-                  onSelectLesson={(lessonId) => {
-                    setActiveLessonId(lessonId);
-                    setCurrentRoute('vocab');
-                  }}
+                <Route
+                  path="/lessons/:lessonId/vocab"
+                  element={
+                    <LessonRouteGuard
+                      render={(id) => <VocabScreen lessonId={id} onBack={handleOpenDashboard} />}
+                    />
+                  }
                 />
-              )}
 
-              {currentRoute === 'match' && (
-                <SakuraMatchScreen
-                  initialLessonId={activeLessonId}
-                  onBack={handleBackToDashboard}
+                <Route
+                  path="/lessons/:lessonId/grammar"
+                  element={
+                    <LessonRouteGuard
+                      render={(id) => <GrammarScreen lessonId={id} onBack={handleOpenDashboard} />}
+                    />
+                  }
                 />
-              )}
 
-              {currentRoute === 'kana' && (
-                <KanaScreen onBack={handleBackToDashboard} />
-              )}
-
-              {currentRoute === 'kanji' && (
-                <KanjiScreen onBack={handleBackToDashboard} />
-              )}
-
-              {currentRoute === 'translator' && (
-                <Translator onBack={handleBackToDashboard} />
-              )}
-
-              {currentRoute === 'quiz' && (
-                <QuizScreen
-                  lessonId={activeLessonId}
-                  rawQuestions={quizRawQuestions}
-                  onBack={handleBackToDashboard}
+                <Route
+                  path="/lessons/:lessonId/kaiwa"
+                  element={
+                    <LessonRouteGuard
+                      render={(id) => <KaiwaScreen lessonId={id} onBack={handleOpenDashboard} />}
+                    />
+                  }
                 />
-              )}
 
-              {currentRoute === 'grammar' && (
-                <GrammarScreen
-                  lessonId={activeLessonId}
-                  grammarList={lessonGrammar}
-                  onBack={handleBackToDashboard}
+                <Route
+                  path="/lessons/:lessonId/quiz"
+                  element={
+                    <LessonRouteGuard
+                      render={(id) => <QuizScreen lessonId={id} onBack={handleOpenDashboard} />}
+                    />
+                  }
                 />
-              )}
 
-              {currentRoute === 'kaiwa' && (
-                <KaiwaScreen
-                  lessonId={activeLessonId}
-                  onBack={handleBackToDashboard}
+                <Route
+                  path="/match"
+                  element={
+                    <SakuraMatchScreen
+                      key="match-lobby"
+                      initialLessonId={null}
+                      onBack={handleOpenDashboard}
+                    />
+                  }
                 />
-              )}
 
-              {currentRoute === 'vocab' && (
-                <VocabScreen
-                  lessonId={activeLessonId}
-                  vocabularyList={quizRawQuestions}
-                  onBack={handleBackToDashboard}
+                <Route
+                  path="/match/:lessonId"
+                  element={<MatchLessonRoute onBack={handleOpenDashboard} />}
                 />
-              )}
+
+                <Route path="/kana" element={<KanaScreen onBack={handleOpenDashboard} />} />
+                <Route path="/kanji" element={<KanjiScreen onBack={handleOpenDashboard} />} />
+                <Route path="/translator" element={<Translator onBack={handleOpenDashboard} />} />
+                <Route
+                  path="/stats"
+                  element={
+                    <StatsScreen
+                      onBack={handleOpenDashboard}
+                      onSelectLesson={handleOpenVocab}
+                    />
+                  }
+                />
+
+                <Route path="*" element={<Navigate to="/dashboard" replace />} />
+              </Routes>
             </div>
           </Suspense>
         </ErrorBoundary>

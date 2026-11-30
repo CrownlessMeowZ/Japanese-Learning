@@ -2,7 +2,12 @@ import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { useQuizEngine, QUIZ_STATUS } from '../../hooks/useQuizEngine';
 import { useAudioPlayer } from '../../hooks/useAudioPlayer';
 import { useProgress } from '../../hooks/useProgress';
-import { vocabularyData } from '../../data/vocabulary';
+import { useAsyncService } from '../../hooks/useAsyncService';
+import {
+  getVocabularyByScope,
+  getVocabularyByScopeSync,
+  getCurriculumMetaSync,
+} from '../../services/contentService';
 import { quizStyles } from './views/quizViewStyles';
 import { QuizConfigView } from './views/QuizConfigView';
 import { QuizChoiceView } from './views/QuizChoiceView';
@@ -67,28 +72,25 @@ export const QuizScreen = ({ lessonId = 1, rawQuestions = [], onBack }) => {
     };
   }, [stopAudio]);
 
+  const { totalLessons } = getCurriculumMetaSync();
+
+  const { data: scopeWords } = useAsyncService(
+    () =>
+      selectedScope === 'current' && Array.isArray(rawQuestions) && rawQuestions.length > 0
+        ? Promise.resolve(rawQuestions)
+        : getVocabularyByScope(selectedScope, lessonId),
+    [selectedScope, lessonId, rawQuestions],
+    () =>
+      selectedScope === 'current' && Array.isArray(rawQuestions) && rawQuestions.length > 0
+        ? rawQuestions
+        : getVocabularyByScopeSync(selectedScope, lessonId)
+  );
+
   // --- TẬP TỪ VỰNG THEO PHẠM VI (ACTIVE POOL) ---
-  const activePool = useMemo(() => {
-    if (selectedScope === 'current') {
-      if (Array.isArray(rawQuestions) && rawQuestions.length > 0) {
-        return rawQuestions;
-      }
-      return vocabularyData[String(lessonId)] || [];
-    }
-    if (selectedScope === '1-3') {
-      return [1, 2, 3].flatMap((num) => vocabularyData[String(num)] || []);
-    }
-    if (selectedScope === '1-5') {
-      return [1, 2, 3, 4, 5].flatMap((num) => vocabularyData[String(num)] || []);
-    }
-    if (selectedScope === '1-10') {
-      return [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].flatMap((num) => vocabularyData[String(num)] || []);
-    }
-    if (selectedScope === 'all') {
-      return Object.values(vocabularyData).flat();
-    }
-    return vocabularyData[String(selectedScope)] || [];
-  }, [selectedScope, lessonId, rawQuestions]);
+  const activePool = useMemo(
+    () => (Array.isArray(scopeWords) ? scopeWords : []),
+    [scopeWords]
+  );
 
   // Danh sách từ đến hạn ôn tập SM-2 trong phạm vi hiện tại
   const currentScopeId = selectedScope === 'current' ? lessonId : selectedScope;
@@ -217,9 +219,9 @@ export const QuizScreen = ({ lessonId = 1, rawQuestions = [], onBack }) => {
     if (selectedScope === '1-3') return 'Tổng hợp Bài 1 – 3';
     if (selectedScope === '1-5') return 'Tổng hợp Bài 1 – 5';
     if (selectedScope === '1-10') return 'Tổng hợp Bài 1 – 10';
-    if (selectedScope === 'all') return 'Toàn bộ 15 bài N5';
+    if (selectedScope === 'all') return `Toàn bộ ${totalLessons} bài N5`;
     return `Bài ${selectedScope}`;
-  }, [selectedScope, lessonId]);
+  }, [selectedScope, lessonId, totalLessons]);
 
   return (
     <div style={quizStyles.container}>

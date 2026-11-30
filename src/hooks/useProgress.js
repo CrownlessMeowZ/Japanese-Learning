@@ -2,38 +2,27 @@ import { useCallback, useMemo } from 'react';
 import { useShallow } from 'zustand/react/shallow';
 import { useProgressStore, healMistakeVault } from '../store/progressStore';
 import { getTodayDateString } from '../utils/srsAlgo';
+import {
+  getIdLookupCandidates,
+  toCanonicalId,
+} from '../utils/canonicalIds';
+import { getKanjiCharMapSync } from '../services/contentService';
 
 // Tham chiếu đóng băng cố định cấp module để selector React 19 (useSyncExternalStore) không bao giờ tạo object mới
 const EMPTY_OBJECT = Object.freeze({});
+const EMPTY_ARRAY = Object.freeze([]);
 const DEFAULT_KANA_PRACTICE = Object.freeze({ totalPracticed: 0, correctAnswers: 0, lastPracticedAt: null });
 const DEFAULT_DAILY_STREAK = Object.freeze({ count: 0, lastActiveDate: null, bestStreak: 0 });
 const DEFAULT_BONSAI_STATE = Object.freeze({ lastWateredDate: null, waterCount: 0 });
 
-/**
- * Chuẩn hóa danh sách các biến thể ID ngữ pháp để tương thích ngược (vd: L01_G01 <-> L01_G1 <-> grammar_L1_1)
- * @param {string|number} id
- * @returns {Array<string|number>}
- */
-const getGrammarIdVariants = (id) => {
-  if (typeof id !== 'string') return [id];
-  const m = id.match(/^L(\d+)_G(\d+)$/i);
-  if (m) {
-    const lNum = parseInt(m[1], 10);
-    const gNum = parseInt(m[2], 10);
-    const canonical = `L${String(lNum).padStart(2, '0')}_G${String(gNum).padStart(2, '0')}`;
-    const legacyPaddedL = `L${String(lNum).padStart(2, '0')}_G${gNum}`;
-    const legacyRaw = `grammar_L${lNum}_${gNum}`;
-    return [...new Set([canonical, id, legacyPaddedL, legacyRaw])];
+const resolveItemRecord = (learnedItems, id, type = null) => {
+  if (!id || !learnedItems) return null;
+  if (learnedItems[id]) return learnedItems[id];
+  const candidates = getIdLookupCandidates(id, type);
+  for (const key of candidates) {
+    if (learnedItems[key]) return learnedItems[key];
   }
-  const gm = id.match(/^grammar_L(\d+)_(\d+)$/i);
-  if (gm) {
-    const lNum = parseInt(gm[1], 10);
-    const gNum = parseInt(gm[2], 10);
-    const canonical = `L${String(lNum).padStart(2, '0')}_G${String(gNum).padStart(2, '0')}`;
-    const legacyPaddedL = `L${String(lNum).padStart(2, '0')}_G${gNum}`;
-    return [...new Set([canonical, id, legacyPaddedL])];
-  }
-  return [id];
+  return null;
 };
 
 /**
@@ -48,6 +37,8 @@ export const useCurrentLesson = () => useProgressStore((state) => state.current_
 export const useActivityHistory = () => useProgressStore((state) => state.activity_history ?? EMPTY_OBJECT);
 export const useKaiwaScores = () => useProgressStore((state) => state.kaiwa_scores ?? EMPTY_OBJECT);
 export const useKanaPractice = () => useProgressStore((state) => state.kana_practice ?? DEFAULT_KANA_PRACTICE);
+export const useSyncQueue = () => useProgressStore((state) => state.sync_queue ?? EMPTY_ARRAY);
+export const usePendingSyncCount = () => useProgressStore((state) => state.sync_queue?.length ?? 0);
 
 /**
  * Hook chuyên biệt chỉ lấy Sổ tay điểm yếu (đã tự động phục hồi)
@@ -77,6 +68,8 @@ export const useProgressActions = () => {
       recordKaiwaScore: state.recordKaiwaScore,
       recordKanaPractice: state.recordKanaPractice,
       syncStreakWithToday: state.syncStreakWithToday,
+      enqueueSyncEvent: state.enqueueSyncEvent,
+      flushPendingSync: state.flushPendingSync,
       importAllData: state.importAllData,
       resetAllProgress: state.resetAllProgress,
     }))
@@ -99,6 +92,8 @@ export const useProgress = () => {
       activityHistory: state.activity_history ?? EMPTY_OBJECT,
       kaiwaScores: state.kaiwa_scores ?? EMPTY_OBJECT,
       kanaPractice: state.kana_practice ?? DEFAULT_KANA_PRACTICE,
+      syncQueue: state.sync_queue ?? EMPTY_ARRAY,
+      lastSyncedAt: state.last_synced_at ?? null,
       setCurrentLesson: state.setCurrentLesson,
       toggleLearnedItem: state.toggleLearnedItem,
       reviewItem: state.reviewItem,
@@ -112,6 +107,8 @@ export const useProgress = () => {
       recordKaiwaScore: state.recordKaiwaScore,
       recordKanaPractice: state.recordKanaPractice,
       syncStreakWithToday: state.syncStreakWithToday,
+      enqueueSyncEvent: state.enqueueSyncEvent,
+      flushPendingSync: state.flushPendingSync,
       importAllData: state.importAllData,
       resetAllProgress: state.resetAllProgress,
     }))
@@ -127,6 +124,8 @@ export const useProgress = () => {
     activityHistory,
     kaiwaScores,
     kanaPractice,
+    syncQueue,
+    lastSyncedAt,
     setCurrentLesson,
     toggleLearnedItem,
     reviewItem,
@@ -140,6 +139,8 @@ export const useProgress = () => {
     recordKaiwaScore,
     recordKanaPractice,
     syncStreakWithToday,
+    enqueueSyncEvent,
+    flushPendingSync,
     importAllData,
     resetAllProgress,
   } = stateData;
@@ -152,7 +153,7 @@ export const useProgress = () => {
   const markAsLearned = useCallback(
     (id, type = 'vocab') => {
       if (type === 'grammar') {
-        const variants = getGrammarIdVariants(id);
+        const variants = getIdLookupCandidates(id, 'grammar');
         const existingKeys = variants.filter((k) => Boolean(learnedItems[k]));
         if (existingKeys.length > 0) {
           existingKeys.forEach((key) => toggleLearnedItem(key, type));
@@ -161,15 +162,13 @@ export const useProgress = () => {
         toggleLearnedItem(variants[0], type);
         return;
       }
-      toggleLearnedItem(id, type);
+      toggleLearnedItem(toCanonicalId(id, type), type);
     },
     [toggleLearnedItem, learnedItems]
   );
 
   const checkIsLearned = useCallback(
-    (id) => {
-      return getGrammarIdVariants(id).some((k) => Boolean(learnedItems[k]));
-    },
+    (id, type = null) => Boolean(resolveItemRecord(learnedItems, id, type)),
     [learnedItems]
   );
 
@@ -189,7 +188,7 @@ export const useProgress = () => {
         )
         .filter((id) => {
           if (!id) return false;
-          const record = getGrammarIdVariants(id).map((k) => learnedItems[k]).find(Boolean);
+          const record = resolveItemRecord(learnedItems, id);
           // Chưa từng học -> đến lượt học
           if (!record) return true;
           // Đã học -> kiểm tra xem đã đến hạn ôn tập chưa
@@ -215,7 +214,7 @@ export const useProgress = () => {
       for (let i = 0; i < totalCount; i++) {
         const item = items[i];
         const key = item.id || item.kanji || item.grammar_id || item.hiragana || `${lessonId}_${i}`;
-        if (getGrammarIdVariants(key).some((k) => Boolean(learnedItems[k]))) {
+        if (resolveItemRecord(learnedItems, key, item.type || null)) {
           learnedCount++;
         }
       }
@@ -227,7 +226,12 @@ export const useProgress = () => {
   );
 
   const checkIsKanjiLearned = useCallback(
-    (id) => Boolean(kanjiLearned[id]),
+    (id) => {
+      if (!id) return false;
+      const charMap = getKanjiCharMapSync();
+      const candidates = getIdLookupCandidates(id, 'kanji', { charToIdMap: charMap });
+      return candidates.some((k) => Boolean(kanjiLearned[k]));
+    },
     [kanjiLearned]
   );
 
@@ -241,6 +245,8 @@ export const useProgress = () => {
     activityHistory,
     kaiwaScores,
     kanaPractice,
+    syncQueue,
+    lastSyncedAt,
     setCurrentLesson,
     markAsLearned,
     checkIsLearned,
@@ -258,6 +264,8 @@ export const useProgress = () => {
     recordKaiwaScore,
     recordKanaPractice,
     syncStreakWithToday,
+    enqueueSyncEvent,
+    flushPendingSync,
     importAllData,
     resetAllProgress,
   };

@@ -3,7 +3,8 @@ import { Flashcard } from './Flashcard';
 import { FuriganaText } from '../FuriganaText';
 import { useAudioPlayer } from '../../hooks/useAudioPlayer';
 import { useProgress } from '../../hooks/useProgress';
-import { vocabularyData } from '../../data/vocabulary';
+import { useAsyncService } from '../../hooks/useAsyncService';
+import { getLessonVocabulary, getLessonVocabularySync } from '../../services/contentService';
 import { romajiToHiragana } from '../../utils/romajiConverter';
 import { removeVietnameseAccents } from '../../utils/stringUtils';
 
@@ -30,11 +31,17 @@ export const VocabScreen = ({
     };
   }, [stopAudio]);
 
-  // Dữ liệu từ vựng của bài học (ưu tiên prop, fallback về dataset)
+  const { data: fetchedWords } = useAsyncService(
+    () => (vocabularyList && vocabularyList.length > 0 ? Promise.resolve(vocabularyList) : getLessonVocabulary(lessonId)),
+    [lessonId, vocabularyList],
+    () => (vocabularyList && vocabularyList.length > 0 ? vocabularyList : getLessonVocabularySync(lessonId))
+  );
+
+  // Dữ liệu từ vựng của bài học (ưu tiên prop, fallback về Content Service)
   const allWords = useMemo(() => {
     if (vocabularyList && vocabularyList.length > 0) return vocabularyList;
-    return vocabularyData[String(lessonId)] || [];
-  }, [vocabularyList, lessonId]);
+    return Array.isArray(fetchedWords) ? fetchedWords : [];
+  }, [vocabularyList, fetchedWords]);
 
   // Bộ lọc sections / Can-do
   const sections = useMemo(() => {

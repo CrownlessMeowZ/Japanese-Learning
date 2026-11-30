@@ -58,13 +58,14 @@ export const BackupRestoreModal = ({ isOpen, onClose }) => {
     activityHistory,
     kaiwaScores,
     kanaPractice,
+    syncQueue,
     importAllData,
     resetAllProgress,
   } = useProgress();
 
   if (!isOpen) return null;
 
-  // 1. Tải về bản sao lưu JSON (gồm cả kỷ lục Sakura Match và cài đặt settingsStore)
+  // 1. Tải về bản sao lưu JSON (gồm cả kỷ lục Sakura Match, sync_queue và cài đặt settingsStore)
   const handleExportData = () => {
     try {
       const matchHighscores = loadHighscoresFromStorage();
@@ -82,6 +83,7 @@ export const BackupRestoreModal = ({ isOpen, onClose }) => {
         kaiwa_scores: kaiwaScores,
         kana_practice: kanaPractice,
         sakura_match_highscores: matchHighscores,
+        sync_queue: syncQueue,
         settings: {
           showFurigana,
         },
@@ -252,7 +254,7 @@ export const BackupRestoreModal = ({ isOpen, onClose }) => {
             </div>
           </div>
           <div style={{ fontSize: '0.75rem', color: '#64748b', marginTop: '10px', textAlign: 'center' }}>
-            Kèm theo <strong>{matchRecordCount}</strong> kỷ lục Sakura Match &amp; cài đặt Furigana ({showFurigana ? 'Đang bật' : 'Đang ẩn'})
+            Kèm theo <strong>{matchRecordCount}</strong> kỷ lục Sakura Match • <strong>{syncQueue?.length ?? 0}</strong> thao tác chờ đồng bộ • Furigana ({showFurigana ? 'Đang bật' : 'Đang ẩn'})
           </div>
         </div>
 

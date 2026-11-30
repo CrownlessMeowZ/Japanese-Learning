@@ -1,5 +1,5 @@
 import React from 'react';
-import { vocabularyData } from '../../../data/vocabulary';
+import { getCurriculumMetaSync } from '../../../services/contentService';
 import { quizStyles } from './quizViewStyles';
 
 /**
@@ -29,6 +29,7 @@ export const QuizConfigView = ({
 }) => {
   const minRequired = questionFormat === 'choice' ? 4 : 1;
   const hasEnoughItems = activePool.length >= minRequired;
+  const { totalLessons, lessons } = getCurriculumMetaSync();
 
   return (
     <div style={quizStyles.card}>
@@ -182,7 +183,7 @@ export const QuizConfigView = ({
             className={`quiz-chip ${selectedScope === 'all' ? 'active' : ''}`}
             onClick={() => setSelectedScope('all')}
           >
-            🌟 Tất cả 15 bài
+            🌟 Tất cả {totalLessons} bài
           </button>
         </div>
 
@@ -199,9 +200,9 @@ export const QuizConfigView = ({
             style={quizStyles.selectInput}
           >
             <option value="">-- Chọn bài lẻ --</option>
-            {Array.from({ length: 15 }, (_, i) => i + 1).map((num) => (
-              <option key={num} value={num}>
-                Bài {num} ({vocabularyData[String(num)]?.length || 0} từ)
+            {lessons.map((ls) => (
+              <option key={ls.lessonId} value={ls.lessonId}>
+                Bài {ls.lessonId} ({ls.vocabCount} từ)
               </option>
             ))}
           </select>

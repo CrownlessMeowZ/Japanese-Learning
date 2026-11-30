@@ -1,7 +1,7 @@
 import React, { useState, useMemo } from 'react';
 import { useProgress } from '../hooks/useProgress';
-import { vocabularyData } from '../data/vocabulary';
-import { grammarData } from '../data/grammar';
+import { useAsyncService } from '../hooks/useAsyncService';
+import { getAllLessonsOverview, getAllLessonsOverviewSync } from '../services/contentService';
 import { LessonModal } from './LessonModal';
 import { SakuraGarden } from './Garden/SakuraGarden';
 import '../styles/sakura.css';
@@ -10,9 +10,6 @@ import '../styles/sakura.css';
 const MistakeVaultModal = React.lazy(() =>
   import('./Rescue/MistakeVaultModal').then((mod) => ({ default: mod.MistakeVaultModal }))
 );
-
-// Danh sách 15 bài học chuẩn Dekiru Nihongo Sơ cấp
-const LESSONS = Array.from({ length: 15 }, (_, i) => i + 1);
 
 /**
  * Dashboard Component - Progressive Disclosure (Modal Pattern)
@@ -35,13 +32,19 @@ export const Dashboard = ({ onSelectQuiz, onSelectVocab, onSelectGrammar, onSele
   const [selectedLessonForModal, setSelectedLessonForModal] = useState(null);
   const [isMistakeModalOpen, setIsMistakeModalOpen] = useState(false);
 
-  const mistakeCount = Object.keys(mistakeVault || {}).length;
+  const { data: lessonsOverview } = useAsyncService(
+    getAllLessonsOverview,
+    [],
+    getAllLessonsOverviewSync
+  );
 
-  // Tối ưu hóa: tính toán tiến độ hoàn thành cho 15 bài bằng useMemo, tránh lặp lại 965 từ mỗi render
+  const mistakeCount = Object.keys(mistakeVault || {}).length;
+  const totalLessonsCount = lessonsOverview?.length || 15;
+
+  // Tối ưu hóa: tính toán tiến độ hoàn thành theo dữ liệu động từ Content Service
   const lessonCards = useMemo(() => {
-    return LESSONS.map((lessonId) => {
-      const words = vocabularyData[String(lessonId)] || [];
-      const grammars = grammarData[lessonId] || grammarData[String(lessonId)] || [];
+    const list = Array.isArray(lessonsOverview) ? lessonsOverview : [];
+    return list.map(({ lessonId, words, grammars }) => {
       const { percentage, learnedCount, totalCount } = getCompletionRate(lessonId, words);
       return {
         lessonId,
@@ -52,7 +55,7 @@ export const Dashboard = ({ onSelectQuiz, onSelectVocab, onSelectGrammar, onSele
         totalCount,
       };
     });
-  }, [getCompletionRate]);
+  }, [lessonsOverview, getCompletionRate]);
 
   return (
     <div style={styles.container}>
@@ -74,7 +77,7 @@ export const Dashboard = ({ onSelectQuiz, onSelectVocab, onSelectGrammar, onSele
 
         <div style={styles.streakStats}>
           <span style={styles.badge}>🏆 Kỷ lục: {dailyStreak.bestStreak} ngày</span>
-          <span style={styles.badge}>🌸 Giáo trình: Dekiru Nihongo (15 bài)</span>
+          <span style={styles.badge}>🌸 Giáo trình: Dekiru Nihongo ({totalLessonsCount} bài)</span>
           {onOpenKana && (
             <button
               type="button"
@@ -174,7 +177,7 @@ export const Dashboard = ({ onSelectQuiz, onSelectVocab, onSelectGrammar, onSele
       <div style={styles.sectionHeader}>
         <div>
           <h2 style={{ color: '#2d3748', fontSize: '1.65rem', margin: 0, fontWeight: '800' }}>
-            📚 Lộ Trình 15 Bài Học
+            📚 Lộ Trình {totalLessonsCount} Bài Học
           </h2>
           <span style={{ fontSize: '0.9rem', color: '#a0aec0', fontWeight: '500' }}>
             Minna no Nihongo & Dekiru Nihongo Sơ cấp

@@ -1,19 +1,18 @@
-import { vocabularyData } from '../data/vocabulary.js';
-import { grammarData } from '../data/grammar.js';
-import { kanjiData } from '../data/kanjiData.js';
+import {
+  getCurriculumMetaSync,
+  getLessonIdsSync,
+  getLessonVocabularySync,
+  getLessonGrammarSync,
+} from '../services/contentService.js';
+import { getIdLookupCandidates, toCanonicalGrammarId } from './canonicalIds.js';
 
-// Single Source of Truth (SSOT): Tự động tính toán tổng số từ mảng dữ liệu thực tế
-export const TOTAL_VOCABULARY = Object.values(vocabularyData || {}).reduce(
-  (sum, list) => sum + (Array.isArray(list) ? list.length : 0),
-  0
-) || 965;
-
-export const TOTAL_KANJI = Array.isArray(kanjiData) ? kanjiData.length : 60;
-
-export const TOTAL_GRAMMAR = Object.values(grammarData || {}).reduce(
-  (sum, list) => sum + (Array.isArray(list) ? list.length : 0),
-  0
-) || 65;
+// Single Source of Truth (SSOT): Tự động tính toán tổng số từ Content Service
+const initialMeta = getCurriculumMetaSync();
+export const TOTAL_VOCABULARY = initialMeta.totalVocabulary || 965;
+export const TOTAL_KANJI = initialMeta.totalKanji || 60;
+export const TOTAL_GRAMMAR = initialMeta.totalGrammar || 65;
+export const TOTAL_KAIWA = initialMeta.totalKaiwa || 60;
+export const TOTAL_LESSONS = initialMeta.totalLessons || 15;
 
 /**
  * Tính toán điểm số năng lực 5 chiều (Radar Competency)
@@ -72,15 +71,11 @@ export function calculateCompetencyRadar(
   }
   kanaScore = Math.min(100, Math.max(0, Math.round(kanaScore)));
 
-  // 4. Kỹ năng Ngữ pháp (Grammar) - Khử trùng giữa mã chuẩn L01_G01 và mã cũ L01_G1
+  // 4. Kỹ năng Ngữ pháp (Grammar) - Chuẩn hóa qua Canonical ID L01_G01
   const learnedGrammarKeys = new Set();
   for (const [key, item] of Object.entries(learnedItems || {})) {
     if (item && item.type === 'grammar') {
-      const gm = key.match(/^L(\d+)_G(\d+)$/i) || key.match(/^grammar_L(\d+)_(\d+)$/i);
-      const canonical = gm
-        ? `L${String(parseInt(gm[1], 10)).padStart(2, '0')}_G${String(parseInt(gm[2], 10)).padStart(2, '0')}`
-        : key;
-      learnedGrammarKeys.add(canonical);
+      learnedGrammarKeys.add(toCanonicalGrammarId(key));
     }
   }
   const grammarLearnedCount = learnedGrammarKeys.size;
@@ -140,7 +135,7 @@ export function calculateCompetencyRadar(
     { key: 'vocab', label: 'Từ Vựng', score: vocabScore, advice: 'Hãy ôn luyện Flashcard 3D và thử sức các vòng đấu Sakura Match để tích lũy thêm vốn từ nhé!' },
     { key: 'kanji', label: 'Hán Tự N5', score: kanjiScore, advice: 'Chữ Hán là chìa khóa đọc hiểu tiếng Nhật. Hãy ghé phòng Luyện Viết Canvas để tập viết theo từng nét vẽ!' },
     { key: 'kana', label: 'Bảng Chữ Cái', score: kanaScore, advice: 'Hãy dành 5 phút vào Bảng Chữ Cái làm Quiz tốc độ để phản xạ mặt chữ trở nên nhanh như chớp!' },
-    { key: 'grammar', label: 'Ngữ Pháp', score: grammarScore, advice: 'Các mẫu câu ngữ pháp giúp bạn nói câu dài trôi chảy. Hãy xem và đánh dấu mẫu câu trong 15 bài học nhé!' },
+    { key: 'grammar', label: 'Ngữ Pháp', score: grammarScore, advice: `Các mẫu câu ngữ pháp giúp bạn nói câu dài trôi chảy. Hãy xem và đánh dấu mẫu câu trong ${TOTAL_LESSONS} bài học nhé!` },
     { key: 'speaking', label: 'Nghe & Nói', score: speakingScore, advice: 'Đừng ngại bật Micro trong phòng Luyện Nói Kaiwa để AI lắng nghe và chấm điểm phát âm cho bạn nhé!' },
   ];
 
@@ -154,7 +149,7 @@ export function calculateCompetencyRadar(
       kanji: { label: 'Hán Tự', score: kanjiScore, count: kanjiCount, total: TOTAL_KANJI },
       kana: { label: 'Chữ Cái', score: kanaScore, count: Math.min(92, Math.round(kanaScore * 0.92)), total: 92 },
       grammar: { label: 'Ngữ Pháp', score: grammarScore, count: grammarLearnedCount, total: TOTAL_GRAMMAR },
-      speaking: { label: 'Nghe & Nói', score: speakingScore, count: kaiwaEntries.length, total: 60 },
+      speaking: { label: 'Nghe & Nói', score: speakingScore, count: kaiwaEntries.length, total: TOTAL_KAIWA },
     },
     overallScore,
     rankTitle,
@@ -360,21 +355,27 @@ export function generate365DaysHeatmap(
 }
 
 /**
- * Tính toán tiến độ chi tiết của 15 bài học Dekiru Nihongo
+ * Tính toán tiến độ chi tiết của toàn bộ bài học theo dữ liệu động từ Content Service
  * @param {Object} learnedItems Danh sách từ vựng & ngữ pháp đã học
- * @returns {Array<Object>} Thông tin chi tiết từng bài từ 1 đến 15
+ * @returns {Array<Object>} Thông tin chi tiết từng bài học
  */
-export function get15LessonsBreakdown(learnedItems = {}) {
+export function getLessonsBreakdown(learnedItems = {}) {
+  const lessonIds = getLessonIdsSync();
   const result = [];
 
-  for (let lsId = 1; lsId <= 15; lsId++) {
-    const vocabList = vocabularyData[String(lsId)] || [];
-    const grammarList = grammarData[lsId] || grammarData[String(lsId)] || [];
+  for (const lsId of lessonIds) {
+    const vocabList = getLessonVocabularySync(lsId);
+    const grammarList = getLessonGrammarSync(lsId);
 
     let vocabLearned = 0;
     for (const w of vocabList) {
-      const key = w.id || w.kanji || w.hiragana;
-      if (learnedItems[key]) {
+      const candidates = [
+        ...getIdLookupCandidates(w.id, 'vocab'),
+        w.legacyId,
+        w.kanji,
+        w.hiragana,
+      ].filter(Boolean);
+      if (candidates.some((key) => Boolean(learnedItems[key]))) {
         vocabLearned++;
       }
     }
@@ -382,17 +383,13 @@ export function get15LessonsBreakdown(learnedItems = {}) {
     let grammarLearned = 0;
     for (let gIdx = 0; gIdx < grammarList.length; gIdx++) {
       const g = grammarList[gIdx];
-      const gId = g.id || g.grammar_id || `L${String(lsId).padStart(2, '0')}_G${String(gIdx + 1).padStart(2, '0')}`;
-      const legacyGId = `L${String(lsId).padStart(2, '0')}_G${gIdx + 1}`;
-      const legacyRawId = `grammar_L${lsId}_${gIdx + 1}`;
-      const legacyTitleId = `grammar_L${lsId}_${g.title}`;
-      if (
-        learnedItems[gId] ||
-        learnedItems[legacyGId] ||
-        learnedItems[legacyRawId] ||
-        learnedItems[legacyTitleId] ||
-        (g.title && learnedItems[g.title])
-      ) {
+      const candidates = [
+        ...getIdLookupCandidates(g.id, 'grammar'),
+        g.legacyId,
+        `grammar_L${lsId}_${g.title}`,
+        g.title,
+      ].filter(Boolean);
+      if (candidates.some((key) => Boolean(learnedItems[key]))) {
         grammarLearned++;
       }
     }
@@ -413,3 +410,5 @@ export function get15LessonsBreakdown(learnedItems = {}) {
 
   return result;
 }
+
+export const get15LessonsBreakdown = getLessonsBreakdown;

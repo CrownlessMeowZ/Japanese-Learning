@@ -1,7 +1,11 @@
 import React, { useEffect } from 'react';
 import { createPortal } from 'react-dom';
-import { vocabularyData } from '../data/vocabulary';
-import { grammarData } from '../data/grammar';
+import { useAsyncService } from '../hooks/useAsyncService';
+import {
+  getLessonSummary,
+  getLessonVocabularySync,
+  getLessonGrammarSync,
+} from '../services/contentService';
 import '../styles/sakura.css';
 
 /**
@@ -21,9 +25,21 @@ export const LessonModal = ({
   onSelectQuiz,
   onSelectMatch,
 }) => {
-  // Lấy dữ liệu bài học để hiển thị số liệu thực tế
-  const words = vocabularyData[String(lessonId)] || [];
-  const grammars = grammarData[lessonId] || grammarData[String(lessonId)] || [];
+  const { data: lessonSummary } = useAsyncService(
+    () => (lessonId ? getLessonSummary(lessonId) : Promise.resolve(null)),
+    [lessonId],
+    () =>
+      lessonId
+        ? {
+            words: getLessonVocabularySync(lessonId),
+            grammars: getLessonGrammarSync(lessonId),
+          }
+        : null
+  );
+
+  // Lấy dữ liệu bài học từ Content Service
+  const words = lessonSummary?.words || (lessonId ? getLessonVocabularySync(lessonId) : []);
+  const grammars = lessonSummary?.grammars || (lessonId ? getLessonGrammarSync(lessonId) : []);
   const isQuizDisabled = words.length < 4;
 
   // Khóa cuộn trang nền khi mở Modal
