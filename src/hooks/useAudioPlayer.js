@@ -72,7 +72,7 @@ class AudioManager {
       .trim();
   }
 
-  play(textOrUrl, speed = 1.0) {
+  play(textOrUrl, speed = 1.0, fallbackText = null) {
     if (!textOrUrl || typeof textOrUrl !== 'string') return;
     const input = textOrUrl.trim();
 
@@ -94,6 +94,11 @@ class AudioManager {
       this.currentAudio = audio;
       this.notify(true, input);
 
+      const safeFallbackText =
+        typeof fallbackText === 'string' && fallbackText.trim() && !this.isAudioUrl(fallbackText)
+          ? fallbackText.trim()
+          : null;
+
       audio.onended = () => {
         if (this.currentAudio === audio) {
           this.currentAudio = null;
@@ -106,7 +111,11 @@ class AudioManager {
         if (this.currentAudio !== audio) return;
         console.warn(`[AudioManager] Không thể load file: ${input}, fallback sang TTS.`);
         this.currentAudio = null;
-        this.playSpeech(input, playbackSpeed);
+        if (safeFallbackText) {
+          this.playSpeech(safeFallbackText, playbackSpeed, input);
+        } else {
+          this.notify(false, null);
+        }
       };
 
       audio.play().catch((err) => {
@@ -114,7 +123,11 @@ class AudioManager {
           console.warn('[AudioManager] Play error:', err);
           if (this.currentAudio === audio) {
             this.currentAudio = null;
-            this.playSpeech(input, playbackSpeed);
+            if (safeFallbackText) {
+              this.playSpeech(safeFallbackText, playbackSpeed, input);
+            } else {
+              this.notify(false, null);
+            }
           }
         }
       });
@@ -125,7 +138,7 @@ class AudioManager {
     this.playSpeech(input, playbackSpeed);
   }
 
-  playSpeech(text, speed = 1.0) {
+  playSpeech(text, speed = 1.0, targetKey = text) {
     if (typeof window === 'undefined' || !('speechSynthesis' in window)) {
       console.warn('[AudioManager] Web Speech API không được hỗ trợ trên trình duyệt này.');
       this.notify(false, null);
@@ -142,7 +155,7 @@ class AudioManager {
 
     utterance.onstart = () => {
       if (this.currentUtterance === utterance) {
-        this.notify(true, text);
+        this.notify(true, targetKey);
       }
     };
 
@@ -195,8 +208,8 @@ export const useAudioPlayer = (specificTarget = null) => {
    * @param {string} textOrUrl 
    * @param {number} [speed=1.0] Tốc độ phát (0.75 - 1.25)
    */
-  const playAudio = useCallback((textOrUrl, speed = 1.0) => {
-    audioManager.play(textOrUrl, speed);
+  const playAudio = useCallback((textOrUrl, speed = 1.0, fallbackText = null) => {
+    audioManager.play(textOrUrl, speed, fallbackText);
   }, []);
 
   /**

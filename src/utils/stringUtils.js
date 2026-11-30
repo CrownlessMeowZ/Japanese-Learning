@@ -66,7 +66,8 @@ export const levenshteinDistance = (s1, s2) => {
 const cleanJapaneseTextForComparison = (text) => {
   if (!text || typeof text !== 'string') return '';
   return text
-    .replace(/\[(.*?)\]/g, '$1') // Bỏ ngoặc vuông giữ kana
+    .replace(/([一-龠々〆ヶA-Za-z0-9]+)\[([ぁ-んァ-ヶー]+)\]/g, '$2')
+    .replace(/\[(.*?)\]/g, '$1') // Bỏ ngoặc vuông còn sót
     .replace(/[\s。、！？!?・…「」『』（）()\-–—_~〜:;,.➔→➡]/g, '')
     .trim()
     .toLowerCase();
@@ -75,7 +76,7 @@ const cleanJapaneseTextForComparison = (text) => {
 /**
  * Chuẩn hóa ngữ âm tiếng Nhật (Phonetic Normalization):
  * - Đưa Katakana / Romaji về Hiragana qua wanakana
- * - Chuẩn hóa ngữ âm các trợ từ: は -> わ, を -> お
+ * - Chuẩn hóa ngữ âm các trợ từ đúng ngữ cảnh: は -> わ, を -> お
  * @param {string} text 
  * @returns {string}
  */
@@ -87,9 +88,13 @@ const normalizeToPhoneticKana = (text) => {
   // Chuyển Katakana và Romaji sang Hiragana bằng wanakana
   str = wanakana.toHiragana(str);
 
-  // Chuẩn hóa trợ từ ngữ âm
+  // Chuẩn hóa trợ từ ngữ âm đúng ngữ cảnh (tránh làm biến âm は trong はじめまして / おはよう / はい)
   str = str
-    .replace(/は(?=です|ます|[あ-ん]|$)/g, 'わ')
+    .replace(/こんにちは/g, 'こんにちわ')
+    .replace(/こんばんは/g, 'こんばんわ')
+    .replace(/(で|に|と|へ|じゃ)は/g, '$1わ')
+    .replace(/(わたし|ぼく|あなた|かれ|かのじょ|これ|それ|あれ|こちら|そちら|あちら|ここ|そこ|あそこ|きょう|あした|きのう|いま|みなさん|さん|くん|ちゃん)は/g, '$1わ')
+    .replace(/は(?=です|$)/g, 'わ')
     .replace(/を/g, 'お');
 
   return str;

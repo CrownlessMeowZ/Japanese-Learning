@@ -66,6 +66,9 @@ export const Translator = ({ onBack }) => {
         abortControllerRef.current.abort();
         abortControllerRef.current = null;
       }
+      if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+        window.speechSynthesis.cancel();
+      }
     };
   }, []);
 

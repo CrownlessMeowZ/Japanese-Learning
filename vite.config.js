@@ -43,6 +43,20 @@ function pwaPrecachePlugin() {
 
       const sortedAssets = [...assets].sort();
       let swContent = fs.readFileSync(swPath, 'utf8');
+      const isProdMarker = 'const IS_PRODUCTION_BUILD = false;';
+      const cacheNameMarker = "const CACHE_NAME = 'nihongo-master-dev';";
+      const precacheAssetsRegex = /const PRECACHE_ASSETS = \[[\s\S]*?\];/;
+
+      if (
+        !swContent.includes(isProdMarker) ||
+        !swContent.includes(cacheNameMarker) ||
+        !precacheAssetsRegex.test(swContent)
+      ) {
+        throw new Error(
+          '[nihongo-pwa-precache] Thiếu marker cấu hình chuẩn trong sw.js (IS_PRODUCTION_BUILD, CACHE_NAME hoặc PRECACHE_ASSETS).'
+        );
+      }
+
       const buildHash = crypto
         .createHash('sha256')
         .update(swContent + '\n' + sortedAssets.join('\n'))
@@ -50,16 +64,10 @@ function pwaPrecachePlugin() {
         .slice(0, 8);
 
       swContent = swContent
+        .replace(isProdMarker, 'const IS_PRODUCTION_BUILD = true;')
+        .replace(cacheNameMarker, `const CACHE_NAME = 'nihongo-master-${buildHash}';`)
         .replace(
-          'const IS_PRODUCTION_BUILD = false;',
-          'const IS_PRODUCTION_BUILD = true;'
-        )
-        .replace(
-          "const CACHE_NAME = 'nihongo-master-dev';",
-          `const CACHE_NAME = 'nihongo-master-${buildHash}';`
-        )
-        .replace(
-          /const PRECACHE_ASSETS = \[[\s\S]*?\];/,
+          precacheAssetsRegex,
           `const PRECACHE_ASSETS = ${JSON.stringify(sortedAssets, null, 2)};`
         );
 

@@ -11,10 +11,11 @@ export const KanjiCanvasPad = ({
   onFinishStroke,
 }) => {
   const canvasRef = useRef(null);
+  const historyRef = useRef([]);
+  const undoTokenRef = useRef(0);
   const [isDrawing, setIsDrawing] = useState(false);
   const [showGhost, setShowGhost] = useState(true);
   const [hasDrawn, setHasDrawn] = useState(false);
-  const [history, setHistory] = useState([]); // Lưu các bước vẽ để Undo
 
   // Xử lý Hi-DPI/Retina: Nhân tỷ lệ theo DPR để nét vẽ Canvas luôn sắc nét trên màn hình độ phân giải cao
   useEffect(() => {
@@ -35,7 +36,12 @@ export const KanjiCanvasPad = ({
     ctx.lineWidth = 7;
 
     // Lưu snapshot trống ban đầu
-    setHistory([canvas.toDataURL()]);
+    undoTokenRef.current += 1;
+    historyRef.current = [canvas.toDataURL()];
+
+    return () => {
+      undoTokenRef.current += 1;
+    };
   }, [size]);
 
   // Xóa toàn bộ nét vẽ
@@ -44,9 +50,10 @@ export const KanjiCanvasPad = ({
     if (!canvas) return;
     const ctx = canvas.getContext('2d');
     const dpr = window.devicePixelRatio || 1;
+    undoTokenRef.current += 1;
     ctx.clearRect(0, 0, canvas.width / dpr, canvas.height / dpr);
     setHasDrawn(false);
-    setHistory([canvas.toDataURL()]);
+    historyRef.current = [canvas.toDataURL()];
   }, []);
 
   // Xóa khi đổi sang chữ Hán khác
@@ -74,11 +81,9 @@ export const KanjiCanvasPad = ({
 
   // Bắt đầu vẽ
   const startDrawing = (e) => {
-    if (e.cancelable && e.type.startsWith('touch')) {
-      e.preventDefault();
-    }
     const canvas = canvasRef.current;
     if (!canvas) return;
+    undoTokenRef.current += 1;
     const ctx = canvas.getContext('2d');
     const { x, y } = getCoordinates(e);
 
@@ -91,9 +96,6 @@ export const KanjiCanvasPad = ({
   // Di chuyển nét vẽ
   const draw = (e) => {
     if (!isDrawing) return;
-    if (e.cancelable && e.type.startsWith('touch')) {
-      e.preventDefault();
-    }
     const canvas = canvasRef.current;
     if (!canvas) return;
     const ctx = canvas.getContext('2d');
@@ -104,19 +106,16 @@ export const KanjiCanvasPad = ({
   };
 
   // Kết thúc nét vẽ
-  const stopDrawing = (e) => {
+  const stopDrawing = () => {
     if (!isDrawing) return;
-    if (e.cancelable && e.type.startsWith('touch')) {
-      e.preventDefault();
-    }
     const canvas = canvasRef.current;
     if (!canvas) return;
     const ctx = canvas.getContext('2d');
     ctx.closePath();
     setIsDrawing(false);
 
-    // Lưu snapshot cho Undo
-    setHistory((prev) => [...prev.slice(-15), canvas.toDataURL()]);
+    // Lưu snapshot cho Undo (đồng bộ qua ref để chống race condition khi bấm nhanh)
+    historyRef.current = [...historyRef.current.slice(-15), canvas.toDataURL()];
 
     if (onFinishStroke) {
       onFinishStroke();
@@ -125,7 +124,7 @@ export const KanjiCanvasPad = ({
 
   // Hoàn tác nét trước (Undo)
   const handleUndo = () => {
-    if (history.length <= 1) {
+    if (historyRef.current.length <= 1) {
       handleClear();
       return;
     }
@@ -134,20 +133,19 @@ export const KanjiCanvasPad = ({
     const ctx = canvas.getContext('2d');
     const dpr = window.devicePixelRatio || 1;
 
-    const newHistory = [...history];
-    newHistory.pop(); // Bỏ snapshot hiện tại
-    const prevSnapshot = newHistory[newHistory.length - 1];
+    const token = ++undoTokenRef.current;
+    const nextHistory = historyRef.current.slice(0, -1);
+    historyRef.current = nextHistory;
+    setHasDrawn(nextHistory.length > 1);
 
+    const prevSnapshot = nextHistory[nextHistory.length - 1];
     const img = new Image();
-    img.src = prevSnapshot;
     img.onload = () => {
+      if (token !== undoTokenRef.current || !canvasRef.current) return;
       ctx.clearRect(0, 0, canvas.width / dpr, canvas.height / dpr);
       ctx.drawImage(img, 0, 0, size, size);
-      setHistory(newHistory);
-      if (newHistory.length <= 1) {
-        setHasDrawn(false);
-      }
     };
+    img.src = prevSnapshot;
   };
 
   return (
@@ -184,6 +182,7 @@ export const KanjiCanvasPad = ({
           onTouchStart={startDrawing}
           onTouchMove={draw}
           onTouchEnd={stopDrawing}
+          onTouchCancel={stopDrawing}
           style={styles.canvas}
         />
       </div>
@@ -282,6 +281,7 @@ const styles = {
     left: 0,
     zIndex: 3,
     cursor: 'crosshair',
+    touchAction: 'none',
   },
   toolbarRow: {
     display: 'flex',

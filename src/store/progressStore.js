@@ -779,18 +779,21 @@ export const useProgressStore = create(
         }
 
         const safe = check.data;
-        const cur = get();
 
         set({
-          learned_items: safe.learned_items ?? cur.learned_items ?? {},
-          kanji_learned: safe.kanji_learned ?? cur.kanji_learned ?? {},
-          mistake_vault: safe.mistake_vault ?? cur.mistake_vault ?? {},
-          bonsai_state: safe.bonsai_state ?? cur.bonsai_state,
-          daily_streak: safe.daily_streak ?? cur.daily_streak,
-          current_lesson: safe.current_lesson ?? cur.current_lesson ?? 1,
-          activity_history: safe.activity_history ?? cur.activity_history ?? {},
-          kaiwa_scores: safe.kaiwa_scores ?? cur.kaiwa_scores ?? {},
-          kana_practice: safe.kana_practice ?? cur.kana_practice,
+          learned_items: safe.learned_items ?? {},
+          kanji_learned: safe.kanji_learned ?? {},
+          mistake_vault: safe.mistake_vault ?? {},
+          bonsai_state: safe.bonsai_state ?? { lastWateredDate: null, waterCount: 0 },
+          daily_streak: safe.daily_streak ?? { count: 0, lastActiveDate: null, bestStreak: 0 },
+          current_lesson: safe.current_lesson ?? 1,
+          activity_history: safe.activity_history ?? {},
+          kaiwa_scores: safe.kaiwa_scores ?? {},
+          kana_practice: safe.kana_practice ?? {
+            totalPracticed: 0,
+            correctAnswers: 0,
+            lastPracticedAt: null,
+          },
         });
 
         if (safe.sakura_match_highscores !== undefined) {

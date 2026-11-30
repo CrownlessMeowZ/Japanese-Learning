@@ -71,8 +71,17 @@ export const SakuraMatchScreen = ({ initialLessonId = null, onBack }) => {
 
   const startTimeRef = useRef(null);
   const timerRef = useRef(null);
+  const mismatchTimerRef = useRef(null);
+  const secondsLeftRef = useRef(currentConfig.seconds);
   const isCheckingRef = useRef(false);
   const { playAudio, stopAudio } = useAudioPlayer();
+
+  const clearMismatchTimer = useCallback(() => {
+    if (mismatchTimerRef.current) {
+      clearTimeout(mismatchTimerRef.current);
+      mismatchTimerRef.current = null;
+    }
+  }, []);
 
   // Khởi tạo bàn cờ mới
   const initGame = useCallback((targetPool = vocabPool, targetConfig = currentConfig) => {
@@ -80,9 +89,11 @@ export const SakuraMatchScreen = ({ initialLessonId = null, onBack }) => {
       clearInterval(timerRef.current);
       timerRef.current = null;
     }
+    clearMismatchTimer();
     isCheckingRef.current = false;
     startTimeRef.current = Date.now();
     scoreRef.current = 0;
+    secondsLeftRef.current = targetConfig.seconds;
 
     setCards(generateCardsFromPool(targetPool, targetConfig.pairs));
     setSelectedCardIds([]);
@@ -96,7 +107,7 @@ export const SakuraMatchScreen = ({ initialLessonId = null, onBack }) => {
     setIsNewRecord(false);
     setGameState('playing');
     setGameSessionId((prev) => prev + 1);
-  }, [vocabPool, currentConfig]);
+  }, [vocabPool, currentConfig, clearMismatchTimer]);
 
   // Đổi bài học
   const handleSelectLesson = (lsId, targetDiff = difficulty) => {
@@ -118,9 +129,10 @@ export const SakuraMatchScreen = ({ initialLessonId = null, onBack }) => {
         clearInterval(timerRef.current);
         timerRef.current = null;
       }
+      clearMismatchTimer();
       stopAudio();
     };
-  }, [stopAudio]);
+  }, [stopAudio, clearMismatchTimer]);
 
   // Quản lý đồng hồ đếm ngược
   useEffect(() => {
@@ -129,38 +141,45 @@ export const SakuraMatchScreen = ({ initialLessonId = null, onBack }) => {
         clearInterval(timerRef.current);
         timerRef.current = null;
       }
+      clearMismatchTimer();
+      isCheckingRef.current = false;
       return;
     }
 
     startTimeRef.current = Date.now();
+    secondsLeftRef.current = currentConfig.seconds;
     if (timerRef.current) {
       clearInterval(timerRef.current);
       timerRef.current = null;
     }
 
     timerRef.current = setInterval(() => {
-      setSecondsLeft((prev) => {
-        if (prev <= 1) {
-          clearInterval(timerRef.current);
-          timerRef.current = null;
-          setGameState('timeout');
-          setFinalTimeTaken(currentConfig.seconds);
-          soundEffects.playMatchError();
+      const nextSec = secondsLeftRef.current - 1;
+      secondsLeftRef.current = Math.max(0, nextSec);
 
-          // Cập nhật số ván chơi và điểm số đã đạt được trước khi hết giờ vào bảng kỷ lục theo độ khó
-          const lessonKey = String(selectedLesson);
-          const currentScore = scoreRef.current;
-          const { updated } = saveHighscoreToStorage(difficulty, lessonKey, currentScore, null, false);
-          setHighscores(updated);
-          return 0;
-        }
+      if (nextSec <= 0) {
+        clearInterval(timerRef.current);
+        timerRef.current = null;
+        clearMismatchTimer();
+        isCheckingRef.current = false;
+        setSecondsLeft(0);
+        setGameState('timeout');
+        setFinalTimeTaken(currentConfig.seconds);
+        soundEffects.playMatchError();
 
-        if (prev <= 6 && prev > 1) {
-          soundEffects.playTick(prev <= 4);
-        }
+        // Cập nhật số ván chơi và điểm số đã đạt được trước khi hết giờ vào bảng kỷ lục theo độ khó
+        const lessonKey = String(selectedLesson);
+        const currentScore = scoreRef.current;
+        const { updated } = saveHighscoreToStorage(difficulty, lessonKey, currentScore, null, false);
+        setHighscores(updated);
+        return;
+      }
 
-        return prev - 1;
-      });
+      if (nextSec <= 5 && nextSec > 0) {
+        soundEffects.playTick(nextSec <= 3);
+      }
+
+      setSecondsLeft(nextSec);
     }, 1000);
 
     return () => {
@@ -168,8 +187,9 @@ export const SakuraMatchScreen = ({ initialLessonId = null, onBack }) => {
         clearInterval(timerRef.current);
         timerRef.current = null;
       }
+      clearMismatchTimer();
     };
-  }, [gameState, gameSessionId, selectedLesson, currentConfig.seconds, difficulty]);
+  }, [gameState, gameSessionId, selectedLesson, currentConfig.seconds, difficulty, clearMismatchTimer]);
 
   // Xử lý khi người chơi bấm chọn một thẻ
   const handleCardClick = useCallback((clickedCard) => {
@@ -209,11 +229,9 @@ export const SakuraMatchScreen = ({ initialLessonId = null, onBack }) => {
         // Tính điểm: Điểm cơ bản 100đ * hệ số combo
         const comboMultiplier = 1 + (nextCombo - 1) * 0.5;
         const pointsEarned = Math.round(100 * comboMultiplier);
-        setScore((prev) => {
-          const nextScore = prev + pointsEarned;
-          scoreRef.current = nextScore;
-          return nextScore;
-        });
+        const nextScore = scoreRef.current + pointsEarned;
+        scoreRef.current = nextScore;
+        setScore(nextScore);
 
         soundEffects.playMatchSuccess(nextCombo);
 
@@ -230,6 +248,7 @@ export const SakuraMatchScreen = ({ initialLessonId = null, onBack }) => {
             clearInterval(timerRef.current);
             timerRef.current = null;
           }
+          clearMismatchTimer();
           soundEffects.playVictory();
 
           // Tính toán thời gian thực tế đã bỏ ra từ khi bắt đầu
@@ -237,8 +256,8 @@ export const SakuraMatchScreen = ({ initialLessonId = null, onBack }) => {
           setFinalTimeTaken(actualTimeTaken);
 
           // Thưởng điểm thời gian còn lại: mỗi giây còn lại = 30đ
-          const timeBonus = Math.max(0, secondsLeft) * 30;
-          const finalScore = score + pointsEarned + timeBonus;
+          const timeBonus = Math.max(0, secondsLeftRef.current) * 30;
+          const finalScore = nextScore + timeBonus;
           scoreRef.current = finalScore;
 
           setScore(finalScore);
@@ -257,14 +276,16 @@ export const SakuraMatchScreen = ({ initialLessonId = null, onBack }) => {
         setMismatchIds([firstCardId, clickedCard.id]);
 
         // Sau 450ms tự động mở khóa và bỏ chọn thẻ để người chơi tiếp tục
-        setTimeout(() => {
+        clearMismatchTimer();
+        mismatchTimerRef.current = setTimeout(() => {
+          mismatchTimerRef.current = null;
           setSelectedCardIds([]);
           setMismatchIds([]);
           isCheckingRef.current = false;
         }, 450);
       }
     }
-  }, [gameState, matchedPairIds, selectedCardIds, cards, combo, currentConfig.pairs, secondsLeft, score, selectedLesson, difficulty]);
+  }, [gameState, matchedPairIds, selectedCardIds, cards, combo, currentConfig.pairs, selectedLesson, difficulty, clearMismatchTimer]);
 
   // Bật/tắt âm thanh hiệu ứng & giọng đọc AI
   const toggleSound = () => {

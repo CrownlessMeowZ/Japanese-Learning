@@ -1,4 +1,4 @@
-import React, { useState, useCallback, useEffect } from 'react';
+import React, { useState, useCallback, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { KanjiCanvasPad } from './KanjiCanvasPad';
 import { KanjiStrokeAnimator } from './KanjiStrokeAnimator';
@@ -14,14 +14,31 @@ export const KanjiDetailModal = ({
   onToggleLearned,
 }) => {
   const [activeTab, setActiveTab] = useState('write'); // 'write' | 'stroke'
+  const onCloseRef = useRef(onClose);
 
-  // Khóa cuộn trang nền khi mở Modal
+  useEffect(() => {
+    onCloseRef.current = onClose;
+  }, [onClose]);
+
+  // Khóa cuộn trang nền khi mở Modal, hỗ trợ Escape & dọn dẹp phát âm khi đóng
   useEffect(() => {
     if (!isOpen || !kanjiItem) return;
     const originalOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
+
+    const handleKeyDown = (e) => {
+      if (e.key === 'Escape') {
+        onCloseRef.current?.();
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+
     return () => {
       document.body.style.overflow = originalOverflow;
+      window.removeEventListener('keydown', handleKeyDown);
+      if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+        window.speechSynthesis.cancel();
+      }
     };
   }, [isOpen, kanjiItem]);
 
@@ -38,7 +55,13 @@ export const KanjiDetailModal = ({
   if (!isOpen || !kanjiItem) return null;
 
   return createPortal(
-    <div style={styles.overlay} onClick={onClose}>
+    <div
+      style={styles.overlay}
+      onClick={onClose}
+      role="dialog"
+      aria-modal="true"
+      aria-label={`Chi tiết chữ Hán ${kanjiItem.character}`}
+    >
       <div style={styles.modalBox} onClick={(e) => e.stopPropagation()}>
         {/* Header Modal */}
         <div style={styles.header}>

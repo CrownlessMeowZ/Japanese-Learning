@@ -71,7 +71,7 @@ export const KaiwaCard = React.memo(({ item }) => {
   const handleSpeakerClick = (e) => {
     e.stopPropagation();
     if (isListening) stopListening();
-    playAudio(soundTarget);
+    playAudio(soundTarget, 1.0, item.japanese_text);
   };
 
   const handleMicClick = (e) => {

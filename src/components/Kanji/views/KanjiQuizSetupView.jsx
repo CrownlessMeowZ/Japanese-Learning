@@ -41,7 +41,7 @@ export const KanjiQuizSetupView = ({
               onClick={() => setSelectedLesson(les)}
               className={`kanji-quiz-chip ${selectedLesson === les ? 'active' : ''}`}
             >
-              {les === 'all' ? 'Toàn bộ 80 chữ Hán' : `Bài ${les}`}
+              {les === 'all' ? `Toàn bộ ${kanjiList.length} chữ Hán` : `Bài ${les}`}
             </button>
           ))}
           <button
@@ -131,7 +131,7 @@ export const KanjiQuizSetupView = ({
           className="kanji-action-btn"
           style={styles.startBtn}
           onClick={onStartQuiz}
-          disabled={targetPool.length < 4}
+          disabled={targetPool.length === 0 || kanjiList.length < 4}
         >
           🚀 Bắt Đầu Đấu Trường ({targetPool.length} chữ khả dụng)
         </button>

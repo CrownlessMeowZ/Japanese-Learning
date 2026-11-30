@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useRef, useEffect, useCallback } from 'react';
 import { createPortal } from 'react-dom';
 import { useProgress } from '../../hooks/useProgress';
 import { useSettingsStore } from '../../store/settingsStore';
@@ -16,7 +16,13 @@ export const BackupRestoreModal = ({ isOpen, onClose }) => {
   const showFurigana = useSettingsStore((state) => state.showFurigana);
   const [matchRecordCount, setMatchRecordCount] = useState(() => Object.keys(loadHighscoresFromStorage()).length);
 
-  // Khóa cuộn trang nền khi mở Modal & đồng bộ số kỷ lục Sakura Match từ sự kiện bên ngoài
+  const handleClose = useCallback(() => {
+    setConfirmReset(false);
+    setMessage(null);
+    onClose();
+  }, [onClose]);
+
+  // Khóa cuộn trang nền khi mở Modal, hỗ trợ Escape & đồng bộ số kỷ lục Sakura Match mới nhất
   useEffect(() => {
     if (!isOpen) return;
     const originalOverflow = document.body.style.overflow;
@@ -25,12 +31,22 @@ export const BackupRestoreModal = ({ isOpen, onClose }) => {
     const syncMatchCount = () => {
       setMatchRecordCount(Object.keys(loadHighscoresFromStorage()).length);
     };
+    syncMatchCount();
+
+    const handleKeyDown = (e) => {
+      if (e.key === 'Escape') {
+        handleClose();
+      }
+    };
+
     window.addEventListener('sakura-highscores-updated', syncMatchCount);
+    window.addEventListener('keydown', handleKeyDown);
     return () => {
       document.body.style.overflow = originalOverflow;
       window.removeEventListener('sakura-highscores-updated', syncMatchCount);
+      window.removeEventListener('keydown', handleKeyDown);
     };
-  }, [isOpen]);
+  }, [isOpen, handleClose]);
 
   const {
     learnedItems,
@@ -148,6 +164,15 @@ export const BackupRestoreModal = ({ isOpen, onClose }) => {
         }
       }
     };
+    reader.onerror = () => {
+      setMessage({
+        type: 'error',
+        text: '❌ Không thể đọc file sao lưu đã chọn. Vui lòng thử lại.',
+      });
+      if (fileInputRef.current) {
+        fileInputRef.current.value = '';
+      }
+    };
     reader.readAsText(file);
   };
 
@@ -172,7 +197,13 @@ export const BackupRestoreModal = ({ isOpen, onClose }) => {
   const mistakeCount = Object.keys(mistakeVault || {}).length;
 
   return createPortal(
-    <div style={styles.overlay} onClick={onClose}>
+    <div
+      style={styles.overlay}
+      onClick={handleClose}
+      role="dialog"
+      aria-modal="true"
+      aria-label="Sao Lưu và Khôi Phục Dữ Liệu"
+    >
       <div style={styles.modalBox} onClick={(e) => e.stopPropagation()}>
         {/* Header Modal */}
         <div style={styles.header}>
@@ -180,7 +211,7 @@ export const BackupRestoreModal = ({ isOpen, onClose }) => {
             <span style={{ fontSize: '1.4rem' }}>💾</span>
             <h2 style={styles.title}>Sao Lưu & Khôi Phục Dữ Liệu</h2>
           </div>
-          <button type="button" style={styles.closeBtn} onClick={onClose}>
+          <button type="button" style={styles.closeBtn} onClick={handleClose}>
             ✕
           </button>
         </div>
@@ -377,7 +408,7 @@ const styles = {
   },
   statsRow: {
     display: 'grid',
-    gridTemplateColumns: 'repeat(4, 1fr)',
+    gridTemplateColumns: 'repeat(auto-fit, minmax(105px, 1fr))',
     gap: '8px',
     textAlign: 'center',
   },

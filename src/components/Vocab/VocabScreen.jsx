@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import { Flashcard } from './Flashcard';
 import { FuriganaText } from '../FuriganaText';
 import { useAudioPlayer } from '../../hooks/useAudioPlayer';
@@ -21,8 +21,14 @@ export const VocabScreen = ({
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedSection, setSelectedSection] = useState('all');
 
-  const { playAudio } = useAudioPlayer();
+  const { playAudio, stopAudio } = useAudioPlayer();
   const { checkIsLearned } = useProgress();
+
+  useEffect(() => {
+    return () => {
+      stopAudio();
+    };
+  }, [stopAudio]);
 
   // Dữ liệu từ vựng của bài học (ưu tiên prop, fallback về dataset)
   const allWords = useMemo(() => {
@@ -237,58 +243,89 @@ export const VocabScreen = ({
       </div>
 
       {/* Vocabulary Cards List (Lướt êm ái khi đổi phân loại tab) */}
-      <div key={selectedSection} className="sakura-fade-in" style={styles.wordGrid}>
-        {filteredWords.map((word, idx) => {
-          const isLearned = checkIsLearned(word.id);
-          const sound = word.hiragana || word.kanji;
-
-          return (
-            <div
-              key={word.id || idx}
-              style={{
-                ...styles.wordCard,
-                borderColor: isLearned ? '#a7f3d0' : '#f0e2e7',
-                backgroundColor: isLearned ? '#f0fdf4' : '#ffffff',
+      {filteredWords.length === 0 ? (
+        <div key={`${selectedSection}-empty`} className="sakura-fade-in" style={styles.emptyCard}>
+          <div style={{ fontSize: '2.4rem', marginBottom: '8px' }}>🔍</div>
+          <div style={{ fontSize: '1.05rem', fontWeight: '700', color: '#2d3748', marginBottom: '6px' }}>
+            Không tìm thấy từ vựng phù hợp
+          </div>
+          <div
+            style={{
+              fontSize: '0.9rem',
+              color: '#718096',
+              marginBottom: searchQuery || selectedSection !== 'all' ? '14px' : 0,
+            }}
+          >
+            Thử đổi từ khóa tìm kiếm hoặc chọn lại mục trong bài học nhé.
+          </div>
+          {(searchQuery || selectedSection !== 'all') && (
+            <button
+              type="button"
+              onClick={() => {
+                setSearchQuery('');
+                setSelectedSection('all');
+                setFlashcardIndex(0);
               }}
+              style={styles.navBtn}
             >
-              <div style={styles.wordCardHeader}>
-                <span style={styles.wordIndex}>#{idx + 1}</span>
+              ↺ Đặt lại bộ lọc
+            </button>
+          )}
+        </div>
+      ) : (
+        <div key={selectedSection} className="sakura-fade-in" style={styles.wordGrid}>
+          {filteredWords.map((word, idx) => {
+            const isLearned = checkIsLearned(word.id);
+            const sound = word.hiragana || word.kanji;
 
-                <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
-                  {isLearned && (
-                    <span style={styles.learnedChip}>✓ Đã thuộc</span>
-                  )}
+            return (
+              <div
+                key={word.id || idx}
+                style={{
+                  ...styles.wordCard,
+                  borderColor: isLearned ? '#a7f3d0' : '#f0e2e7',
+                  backgroundColor: isLearned ? '#f0fdf4' : '#ffffff',
+                }}
+              >
+                <div style={styles.wordCardHeader}>
+                  <span style={styles.wordIndex}>#{idx + 1}</span>
 
-                  <button
-                    onClick={() => playAudio(sound)}
-                    title="Nghe phát âm"
-                    style={styles.inlineSpeakerBtn}
-                  >
-                    🔊
-                  </button>
+                  <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
+                    {isLearned && (
+                      <span style={styles.learnedChip}>✓ Đã thuộc</span>
+                    )}
+
+                    <button
+                      onClick={() => playAudio(sound)}
+                      title="Nghe phát âm"
+                      style={styles.inlineSpeakerBtn}
+                    >
+                      🔊
+                    </button>
+                  </div>
                 </div>
-              </div>
 
-              {/* Japanese Ruby */}
-              <div style={styles.jpWord}>
-                <FuriganaText kanji={word.kanji} kana={word.hiragana} />
-              </div>
-
-              {/* Meaning */}
-              <div style={styles.viMeaning}>
-                {word.meaning}
-              </div>
-
-              {/* Section Subtitle */}
-              {word.sectionTitle && (
-                <div style={styles.sectionMeta}>
-                  {word.sectionTitle}
+                {/* Japanese Ruby */}
+                <div style={styles.jpWord}>
+                  <FuriganaText kanji={word.kanji} kana={word.hiragana} />
                 </div>
-              )}
-            </div>
-          );
-        })}
-      </div>
+
+                {/* Meaning */}
+                <div style={styles.viMeaning}>
+                  {word.meaning}
+                </div>
+
+                {/* Section Subtitle */}
+                {word.sectionTitle && (
+                  <div style={styles.sectionMeta}>
+                    {word.sectionTitle}
+                  </div>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      )}
     </div>
   );
 };

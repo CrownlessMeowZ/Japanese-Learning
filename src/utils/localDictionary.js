@@ -37,6 +37,7 @@ function getAllVocabularyWords() {
         const uniqueKey = `${cleanK}_${cleanH}`.toLowerCase();
         if (!seen.has(uniqueKey)) {
           seen.add(uniqueKey);
+          const meaningLower = (item.meaning || '').toLowerCase();
           const enrichedItem = {
             ...item,
             lessonId: lessonKey,
@@ -45,6 +46,8 @@ function getAllVocabularyWords() {
             hiraNorm: katakanaToHiragana(cleanH.toLowerCase()),
             romaji: computedRomaji,
             altRomaji: altRomaji,
+            meaningLower,
+            meaningNoAccent: removeVietnameseAccents(meaningLower),
           };
 
           list.push(enrichedItem);
@@ -70,6 +73,7 @@ function getAllVocabularyWords() {
       const uniqueKey = `${cleanK}_${cleanH}`.toLowerCase();
       if (!seen.has(uniqueKey)) {
         seen.add(uniqueKey);
+        const meaningLower = (item.meaning || '').toLowerCase();
         const enrichedItem = {
           ...item,
           cleanKanji: cleanK.toLowerCase(),
@@ -77,6 +81,8 @@ function getAllVocabularyWords() {
           hiraNorm: katakanaToHiragana(cleanH.toLowerCase()),
           romaji: computedRomaji,
           altRomaji: altRomaji,
+          meaningLower,
+          meaningNoAccent: removeVietnameseAccents(meaningLower),
         };
 
         list.push(enrichedItem);
@@ -135,8 +141,8 @@ export function searchLocalDictionary(query, maxResults = 6) {
   const partialMatches = [];
 
   for (const word of allWords) {
-    const meaning = (word.meaning || '').toLowerCase();
-    const meaningNoAccent = removeVietnameseAccents(meaning);
+    const meaning = word.meaningLower || '';
+    const meaningNoAccent = word.meaningNoAccent || '';
 
     // 1. Kiểm tra khớp chính xác (Exact match)
     const isExact =

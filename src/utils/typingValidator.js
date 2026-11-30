@@ -16,6 +16,8 @@ const cleanText = (str) => {
     .toLowerCase();
 };
 
+const extractDigits = (str) => (String(str || '').match(/\d+/g) || []).join(',');
+
 /**
  * Trích xuất toàn bộ các dạng đáp án tiếng Nhật hợp lệ của một từ vựng
  * Bao gồm: Kanji, Hiragana, Katakana, Romaji (với/không tiền tố lịch sự お/ご)
@@ -597,10 +599,17 @@ export const verifyTypedAnswer = ({ userInput, target, direction = 'to_ja' }) =>
       };
     }
 
-    // 4. Dung sai Levenshtein nhẹ (cho phép nhầm 1 lỗi gõ phím nếu từ >= 4 ký tự)
-    const targetKana = cleanText(target.hiragana || target.kanji || '');
-    if (targetKana.length >= 4 && inputAsKana.length >= 3) {
-      const dist = levenshteinDistance(inputAsKana, targetKana);
+    // 4. Dung sai Levenshtein nhẹ (từ dài >= 6 kana, cùng dạng chữ số, cho phép nhầm tối đa 1 ký tự)
+    const targetHira = cleanText(wanakana.toHiragana(target.hiragana || target.kanji || ''));
+    const inputHira = cleanText(wanakana.toHiragana(inputAsKana));
+    if (
+      targetHira.length >= 6 &&
+      inputHira.length >= 5 &&
+      Math.abs(targetHira.length - inputHira.length) <= 1 &&
+      !/\d/.test(targetHira) &&
+      !/\d/.test(inputHira)
+    ) {
+      const dist = levenshteinDistance(inputHira, targetHira);
       if (dist <= 1) {
         return {
           isCorrect: true,
@@ -658,9 +667,11 @@ export const verifyTypedAnswer = ({ userInput, target, direction = 'to_ja' }) =>
     };
   }
 
-  // 4. So khớp Levenshtein trên tiếng Việt không dấu nếu độ dài >= 5 ký tự
+  // 4. So khớp Levenshtein trên tiếng Việt không dấu nếu độ dài >= 6 ký tự (và khớp chữ số)
+  const inputDigits = extractDigits(inputNoAccent);
   for (const ans of unaccented) {
-    if (ans.length >= 5 && inputNoAccent.length >= 4) {
+    if (ans.length >= 6 && inputNoAccent.length >= 5) {
+      if (extractDigits(ans) !== inputDigits) continue;
       const dist = levenshteinDistance(inputNoAccent, ans);
       if (dist <= 1) {
         return {
@@ -710,7 +721,7 @@ export const generateHint = ({ target, direction = 'to_ja', hintLevel = 1 }) => 
   }
 
   // Direction: to_vi
-  const meaning = target.meaning || target.meaning_vi || '';
+  const meaning = healVietnameseOcrText(target.meaning || target.meaning_vi || '');
   if (!meaning) return '';
 
   if (hintLevel === 1) {

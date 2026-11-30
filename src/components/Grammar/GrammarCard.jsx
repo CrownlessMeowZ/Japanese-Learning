@@ -10,15 +10,16 @@ import { FuriganaText } from '../FuriganaText';
 const ExampleItem = React.memo(({ example }) => {
   const soundTarget = example.audio_url || example.japanese;
   const { isPlaying, playAudio } = useAudioPlayer(soundTarget);
+  const hasFuriganaMarkup = typeof example.furigana === 'string' && example.furigana.includes('[');
 
   return (
     <div style={styles.exampleItem}>
       <div style={{ flex: 1 }}>
         <div style={styles.exampleJp} lang="ja">
           <FuriganaText
-            text={example.furigana}
+            text={hasFuriganaMarkup ? example.furigana : undefined}
             kanji={example.japanese}
-            kana={example.furigana}
+            kana={hasFuriganaMarkup ? undefined : example.furigana}
           />
         </div>
         {example.romaji && (
@@ -28,7 +29,7 @@ const ExampleItem = React.memo(({ example }) => {
       </div>
 
       <button
-        onClick={() => playAudio(soundTarget)}
+        onClick={() => playAudio(soundTarget, 1.0, example.japanese)}
         title={isPlaying ? 'Dừng phát' : 'Nghe phát âm'}
         style={{
           ...styles.speakerBtn,

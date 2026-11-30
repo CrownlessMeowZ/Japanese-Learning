@@ -1,6 +1,8 @@
-import React, { useState, useMemo, useCallback, useEffect } from 'react';
+import React, { useState, useMemo, useCallback, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { findDictionaryItem } from '../../store/progressStore';
+
+const ITEM_ID_CODE_REGEX = /^(?:L\d+_(?:G)?\d+|grammar_L\d+_\d+)$/i;
 
 /**
  * MistakeVaultModal - Sổ Tay Điểm Yếu & Hộp Cứu Hộ Luyện Tập
@@ -21,29 +23,64 @@ export const MistakeVaultModal = ({
   const [isFlipped, setIsFlipped] = useState(false);
   const [recentGraduatedText, setRecentGraduatedText] = useState(null);
   const [isTransitioning, setIsTransitioning] = useState(false);
+  const [confirmClearAll, setConfirmClearAll] = useState(false);
+  const transitionTimerRef = useRef(null);
 
-  // Khóa cuộn trang nền khi mở Modal để modal luôn nằm trọn giữa màn hình
+  const clearTransitionTimer = useCallback(() => {
+    if (transitionTimerRef.current) {
+      clearTimeout(transitionTimerRef.current);
+      transitionTimerRef.current = null;
+    }
+  }, []);
+
+  const handleClose = useCallback(() => {
+    clearTransitionTimer();
+    if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+      window.speechSynthesis.cancel();
+    }
+    setActiveMode('list');
+    setIsFlipped(false);
+    setIsTransitioning(false);
+    setRecentGraduatedText(null);
+    setConfirmClearAll(false);
+    onClose();
+  }, [clearTransitionTimer, onClose]);
+
+  // Khóa cuộn trang nền khi mở Modal, hỗ trợ Escape & dọn dẹp timer/speech khi đóng
   useEffect(() => {
     if (!isOpen) return;
     const originalOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
+
+    const handleKeyDown = (e) => {
+      if (e.key === 'Escape') {
+        handleClose();
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+
     return () => {
       document.body.style.overflow = originalOverflow;
+      window.removeEventListener('keydown', handleKeyDown);
+      clearTransitionTimer();
+      if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+        window.speechSynthesis.cancel();
+      }
     };
-  }, [isOpen]);
+  }, [isOpen, handleClose, clearTransitionTimer]);
 
   // Chuyển đối tượng mistakeVault thành mảng và sắp xếp theo số lần sai giảm dần
   const mistakeList = useMemo(() => {
     return Object.values(mistakeVault || {})
       .map((item) => {
         if (!item) return item;
-        // Defensive: nếu text trùng với id hoặc là mã ID (vd: L1_48), tự tra cứu từ điển để khôi phục chữ Kanji/Hiragana
-        if (item.text === item.id || /^L\d+_\d+$/i.test(item.text) || !item.meaning) {
+        // Defensive: nếu text trùng với id hoặc là mã ID (vd: L1_48, L01_G01), tự tra cứu từ điển để khôi phục chữ Kanji/Hiragana
+        if (item.text === item.id || ITEM_ID_CODE_REGEX.test(item.text || '') || !item.meaning) {
           const match = findDictionaryItem(item.id) || (item.text ? findDictionaryItem(item.text) : null);
           if (match) {
             return {
               ...item,
-              text: match.kanji || match.hiragana || match.text || item.text,
+              text: match.kanji || match.hiragana || match.title || match.text || item.text,
               reading: item.reading || match.hiragana || '',
               meaning: item.meaning || match.meaning || match.titleVi || '',
               lessonId: item.lessonId || match.lessonId || 1,
@@ -59,8 +96,8 @@ export const MistakeVaultModal = ({
   // Phát âm chữ cái tiếng Nhật bằng Web Speech API
   const speakWord = useCallback((text) => {
     if (!text || !('speechSynthesis' in window)) return;
-    // Không đọc mã ID như L1_48
-    if (/^L\d+_\d+$/i.test(text)) return;
+    // Không đọc mã ID như L1_48 hoặc L01_G01
+    if (ITEM_ID_CODE_REGEX.test(text)) return;
     window.speechSynthesis.cancel();
     const utterance = new SpeechSynthesisUtterance(text);
     utterance.lang = 'ja-JP';
@@ -71,6 +108,8 @@ export const MistakeVaultModal = ({
   // Bắt đầu chế độ luyện tập cứu hộ (chốt danh sách snapshot để tránh nhảy thứ tự/index khi xóa hoặc tăng lỗi)
   const startPractice = () => {
     if (mistakeList.length === 0) return;
+    clearTransitionTimer();
+    setConfirmClearAll(false);
     setPracticeQueue(mistakeList);
     setPracticeIndex(0);
     setIsFlipped(false);
@@ -96,7 +135,9 @@ export const MistakeVaultModal = ({
       setRecentGraduatedText(currentItem.text);
     }
 
-    setTimeout(() => {
+    clearTransitionTimer();
+    transitionTimerRef.current = setTimeout(() => {
+      transitionTimerRef.current = null;
       setRecentGraduatedText(null);
       setIsFlipped(false);
       setIsTransitioning(false);
@@ -127,7 +168,13 @@ export const MistakeVaultModal = ({
   if (!isOpen) return null;
 
   return createPortal(
-    <div style={styles.overlay} onClick={onClose}>
+    <div
+      style={styles.overlay}
+      onClick={handleClose}
+      role="dialog"
+      aria-modal="true"
+      aria-label="Hộp Cứu Hộ Điểm Yếu"
+    >
       <div style={styles.modalBox} onClick={(e) => e.stopPropagation()}>
         {/* Modal Top Header */}
         <div style={styles.topHeader}>
@@ -141,7 +188,7 @@ export const MistakeVaultModal = ({
           <button
             type="button"
             style={styles.closeBtn}
-            onClick={onClose}
+            onClick={handleClose}
             title="Đóng cửa sổ"
           >
             ✕
@@ -163,7 +210,7 @@ export const MistakeVaultModal = ({
                 <button
                   type="button"
                   style={styles.primaryActionBtn}
-                  onClick={onClose}
+                  onClick={handleClose}
                 >
                   Tiếp tục bài học
                 </button>
@@ -188,11 +235,27 @@ export const MistakeVaultModal = ({
                     {onClearAll && (
                       <button
                         type="button"
-                        style={styles.clearAllBtn}
-                        onClick={onClearAll}
+                        style={{
+                          ...styles.clearAllBtn,
+                          ...(confirmClearAll
+                            ? {
+                                backgroundColor: '#dc2626',
+                                color: '#ffffff',
+                                borderColor: '#dc2626',
+                              }
+                            : {}),
+                        }}
+                        onClick={() => {
+                          if (!confirmClearAll) {
+                            setConfirmClearAll(true);
+                            return;
+                          }
+                          setConfirmClearAll(false);
+                          onClearAll();
+                        }}
                         title="Xóa tất cả các mục trong hộp cứu hộ"
                       >
-                        ✕ Xóa hết
+                        {confirmClearAll ? '⚠️ Chắc chắn xóa hết?' : '✕ Xóa hết'}
                       </button>
                     )}
                   </div>
@@ -269,7 +332,12 @@ export const MistakeVaultModal = ({
               <button
                 type="button"
                 style={styles.abortPracticeBtn}
-                onClick={() => setActiveMode('list')}
+                onClick={() => {
+                  clearTransitionTimer();
+                  setIsTransitioning(false);
+                  setRecentGraduatedText(null);
+                  setActiveMode('list');
+                }}
               >
                 ⬅ Về danh sách
               </button>

@@ -1,4 +1,5 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useRef, useEffect } from 'react';
+import { getTodayDateString } from '../../utils/srsAlgo';
 
 /**
  * Danh sách danh ngôn & triết lý Nhật Bản truyền cảm hứng
@@ -416,12 +417,22 @@ const BonsaiTreeSvg = ({ stage, isWatering }) => {
 export const SakuraGarden = ({ streakCount = 1, bonsaiState, onWater }) => {
   const [isWatering, setIsWatering] = useState(false);
   const [quoteIndex, setQuoteIndex] = useState(0);
+  const waterTimerRef = useRef(null);
+
+  useEffect(() => {
+    return () => {
+      if (waterTimerRef.current) {
+        clearTimeout(waterTimerRef.current);
+        waterTimerRef.current = null;
+      }
+    };
+  }, []);
 
   const stageInfo = useMemo(() => getBonsaiStage(streakCount), [streakCount]);
   const currentQuote = ZEN_QUOTES[quoteIndex % ZEN_QUOTES.length];
 
   // Kiểm tra xem hôm nay đã tưới nước chưa
-  const todayStr = new Date().toLocaleDateString('en-CA'); // YYYY-MM-DD
+  const todayStr = getTodayDateString();
   const isAlreadyWatered = bonsaiState?.lastWateredDate === todayStr;
 
   const handleWaterClick = () => {
@@ -435,7 +446,11 @@ export const SakuraGarden = ({ streakCount = 1, bonsaiState, onWater }) => {
     // Đổi sang quote truyền cảm hứng tiếp theo
     setQuoteIndex((prev) => prev + 1);
 
-    setTimeout(() => {
+    if (waterTimerRef.current) {
+      clearTimeout(waterTimerRef.current);
+    }
+    waterTimerRef.current = setTimeout(() => {
+      waterTimerRef.current = null;
       setIsWatering(false);
     }, 800);
   };

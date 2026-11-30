@@ -68,8 +68,9 @@ export const useSpeechRecognition = (options = {}) => {
       }
     }
 
-    // Bắn kết quả cuối cùng nếu có
+    // Bắn kết quả cuối cùng nếu có (reset trước để chống gọi đúp)
     const finalResult = fullTranscriptRef.current.trim();
+    fullTranscriptRef.current = '';
     if (finalResult && optionsRef.current.onResult) {
       optionsRef.current.onResult(finalResult);
     }

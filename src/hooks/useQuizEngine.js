@@ -11,6 +11,15 @@ export const QUIZ_STATUS = {
   FINISHED: 'FINISHED',
 };
 
+const isSameQuizItem = (itemA, itemB) => Boolean(
+  itemA && itemB && (
+    itemA === itemB ||
+    (itemA.id && itemB.id && itemA.id === itemB.id) ||
+    (itemA.kanji && itemB.kanji && itemA.kanji === itemB.kanji) ||
+    (itemA.hiragana && itemB.hiragana && itemA.hiragana === itemB.hiragana)
+  )
+);
+
 /**
  * Fisher-Yates (Knuth) Shuffle Algorithm
  * Đảm bảo phân phối ngẫu nhiên đồng đều (Unbiased Permutation).
@@ -87,10 +96,7 @@ export const useQuizEngine = () => {
       const targetMeaning = targetItem.meaning || targetItem.meaning_vi || targetItem.vietnamese;
 
       const candidateDistractors = distractorBank.filter((item) => {
-        if (item === targetItem) return false;
-        if (item.id && targetItem.id && item.id === targetItem.id) return false;
-        if (item.kanji && targetItem.kanji && item.kanji === targetItem.kanji) return false;
-        if (item.hiragana && targetItem.hiragana && item.hiragana === targetItem.hiragana) return false;
+        if (isSameQuizItem(item, targetItem)) return false;
 
         const itemMeaning = (item.meaning || item.meaning_vi || item.vietnamese || '').trim().toLowerCase();
         const cleanTargetMeaning = (targetMeaning || '').trim().toLowerCase();
@@ -102,6 +108,13 @@ export const useQuizEngine = () => {
 
       // Trộn tập ứng viên và lấy đúng 3 phần tử đầu tiên -> Đảm bảo O(N)
       const chosenDistractors = fisherYatesShuffle(candidateDistractors).slice(0, 3);
+      if (chosenDistractors.length < 3 && distractorBank.length >= 4) {
+        const chosenSet = new Set(chosenDistractors);
+        const fallbackPool = distractorBank.filter(
+          (item) => !chosenSet.has(item) && !isSameQuizItem(item, targetItem)
+        );
+        chosenDistractors.push(...fisherYatesShuffle(fallbackPool).slice(0, 3 - chosenDistractors.length));
+      }
 
       // Gộp 1 đáp án đúng + 3 đáp án sai và xáo trộn vị trí hiển thị
       const options = fisherYatesShuffle([targetItem, ...chosenDistractors]);
@@ -146,11 +159,7 @@ export const useQuizEngine = () => {
     } else if (typeof option === 'object' && option !== null && 'isCorrect' in option) {
       isCorrect = Boolean(option.isCorrect);
     } else {
-      isCorrect = Boolean(
-        (option?.id && currentQ.correctAnswer.id && option.id === currentQ.correctAnswer.id) ||
-        (option?.kanji && currentQ.correctAnswer.kanji && option.kanji === currentQ.correctAnswer.kanji) ||
-        option === currentQ.correctAnswer
-      );
+      isCorrect = isSameQuizItem(option, currentQ.correctAnswer);
     }
 
     if (isCorrect) {
@@ -198,11 +207,7 @@ export const useQuizEngine = () => {
     if (typeof selectedAnswer === 'object' && selectedAnswer !== null && 'isCorrect' in selectedAnswer) {
       return Boolean(selectedAnswer.isCorrect);
     }
-    return (
-      (selectedAnswer.id && currentQuestion.correctAnswer.id && selectedAnswer.id === currentQuestion.correctAnswer.id) ||
-      (selectedAnswer.kanji && currentQuestion.correctAnswer.kanji && selectedAnswer.kanji === currentQuestion.correctAnswer.kanji) ||
-      selectedAnswer === currentQuestion.correctAnswer
-    );
+    return isSameQuizItem(selectedAnswer, currentQuestion.correctAnswer);
   }, [selectedAnswer, currentQuestion]);
 
   return {

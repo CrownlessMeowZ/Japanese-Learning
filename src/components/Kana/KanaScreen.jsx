@@ -39,11 +39,16 @@ export const KanaScreen = ({ onBack }) => {
   const recordedQuizRef = useRef(false);
   const isTransitioningRef = useRef(false);
   const transitionTimerRef = useRef(null);
+  const shakeTimerRef = useRef(null);
 
   const clearTransitionTimer = useCallback(() => {
     if (transitionTimerRef.current) {
       clearTimeout(transitionTimerRef.current);
       transitionTimerRef.current = null;
+    }
+    if (shakeTimerRef.current) {
+      clearTimeout(shakeTimerRef.current);
+      shakeTimerRef.current = null;
     }
     isTransitioningRef.current = false;
   }, []);
@@ -51,6 +56,9 @@ export const KanaScreen = ({ onBack }) => {
   useEffect(() => {
     return () => {
       clearTransitionTimer();
+      if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+        window.speechSynthesis.cancel();
+      }
     };
   }, [clearTransitionTimer]);
 
@@ -61,12 +69,13 @@ export const KanaScreen = ({ onBack }) => {
     } else if (activeTab === 'results' && !recordedQuizRef.current && quizQuestions.length > 0) {
       recordedQuizRef.current = true;
       try {
-        useProgressStore.getState().recordKanaPractice(stats.correct, quizQuestions.length);
+        const totalAttempts = Math.max(quizQuestions.length, stats.correct + stats.wrong);
+        useProgressStore.getState().recordKanaPractice(stats.correct, totalAttempts);
       } catch {
         // ignore
       }
     }
-  }, [activeTab, quizQuestions.length, stats.correct]);
+  }, [activeTab, quizQuestions.length, stats.correct, stats.wrong]);
 
   // Phát âm chữ cái tiếng Nhật (Web Speech API)
   const speakKana = useCallback((character) => {
@@ -201,7 +210,13 @@ export const KanaScreen = ({ onBack }) => {
     }
 
     setIsInputShaking(true);
-    setTimeout(() => setIsInputShaking(false), 500);
+    if (shakeTimerRef.current) {
+      clearTimeout(shakeTimerRef.current);
+    }
+    shakeTimerRef.current = setTimeout(() => {
+      shakeTimerRef.current = null;
+      setIsInputShaking(false);
+    }, 500);
 
     setStats((prev) => {
       const exists = prev.troubleItems.find((t) => t.character === item.character);
@@ -343,7 +358,7 @@ export const KanaScreen = ({ onBack }) => {
           chartScript={chartScript}
           setChartScript={setChartScript}
           onLaunchQuiz={() => {
-            setQuizScript(chartScript);
+            handleSetQuizScript(chartScript);
             setActiveTab('setup');
           }}
           onSpeakKana={speakKana}

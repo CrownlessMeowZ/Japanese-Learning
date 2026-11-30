@@ -21,9 +21,10 @@ export const getTodayDateString = () => {
  * Cộng thêm số ngày vào một mốc ngày (YYYY-MM-DD) và trả về YYYY-MM-DD
  */
 export const addDaysToDate = (baseDateStr, days) => {
-  const base = baseDateStr
+  const parsed = baseDateStr
     ? new Date(`${baseDateStr}T00:00:00`)
     : new Date();
+  const base = Number.isNaN(parsed.getTime()) ? new Date() : parsed;
   base.setDate(base.getDate() + Math.max(0, days));
 
   const year = base.getFullYear();
@@ -78,7 +79,7 @@ export const calculateSM2 = (
     } else if (currentRepetition === 1) {
       nextInterval = 6;
     } else {
-      nextInterval = Math.round(currentInterval * currentEF);
+      nextInterval = Math.max(1, Math.round((currentInterval || 6) * currentEF));
     }
     nextRepetition = currentRepetition + 1;
   } else {

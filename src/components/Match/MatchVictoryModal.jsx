@@ -25,12 +25,12 @@ export const MatchVictoryModal = ({
     if (!isOpen) return;
     const handleKeyDown = (e) => {
       if (e.key === 'Escape') {
-        onPlayAgain();
+        onChangeLesson?.();
       }
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isOpen, onPlayAgain]);
+  }, [isOpen, onChangeLesson]);
 
   if (!isOpen) return null;
 

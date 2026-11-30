@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import { useAudioPlayer } from '../../hooks/useAudioPlayer';
 import { useProgress } from '../../hooks/useProgress';
 import { FuriganaText } from '../FuriganaText';
@@ -16,10 +16,23 @@ export const Flashcard = ({
 }) => {
   const [isFlipped, setIsFlipped] = useState(false);
   const [prevId, setPrevId] = useState(item?.id);
+  const isSubmittingRef = useRef(false);
+  const nextTimerRef = useRef(null);
   const { reviewItem } = useProgress();
 
   const soundTarget = item?.hiragana || item?.kanji || item?.audio_url || '';
   const { isPlaying, playAudio, stopAudio } = useAudioPlayer(soundTarget);
+
+  useEffect(() => {
+    isSubmittingRef.current = false;
+    return () => {
+      if (nextTimerRef.current) {
+        clearTimeout(nextTimerRef.current);
+        nextTimerRef.current = null;
+      }
+      isSubmittingRef.current = false;
+    };
+  }, [item?.id]);
 
   // Tự động lật về mặt trước khi đổi sang từ vựng mới (không dùng effect gây cascading render)
   if (item?.id !== prevId) {
@@ -38,9 +51,11 @@ export const Flashcard = ({
     playAudio(soundTarget);
   };
 
-  // Đánh giá SM-2 và chuyển sang thẻ tiếp theo
+  // Đánh giá SM-2 và chuyển sang thẻ tiếp theo (chống bấm đúp trong 150ms)
   const handleReview = (e, quality) => {
     e.stopPropagation();
+    if (isSubmittingRef.current) return;
+    isSubmittingRef.current = true;
     stopAudio();
 
     if (item?.id) {
@@ -50,9 +65,16 @@ export const Flashcard = ({
     // Lật lại mặt trước rồi chuyển thẻ
     setIsFlipped(false);
     if (onNext) {
-      setTimeout(() => {
+      if (nextTimerRef.current) {
+        clearTimeout(nextTimerRef.current);
+      }
+      nextTimerRef.current = setTimeout(() => {
+        nextTimerRef.current = null;
+        isSubmittingRef.current = false;
         onNext();
       }, 150);
+    } else {
+      isSubmittingRef.current = false;
     }
   };
 

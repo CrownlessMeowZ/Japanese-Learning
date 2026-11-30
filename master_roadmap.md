@@ -19,6 +19,7 @@ flowchart TD
     subgraph Milestone_Next["🚀 LỘ TRÌNH TIẾN HÓA THEO ĐỘ ƯU TIÊN (P0.1 ➔ P3.2)"]
         P01["P0.1 (Critical - Đã hoàn thành): Hotfix Nghiệp vụ, Dữ liệu gốc & Hiển thị chữ Nhật<br/>• Chuẩn hóa Từ vựng/Kaiwa/Kanji (strokeCount, なんじ, L7_28), chặn ăn điểm 1-2 ký tự<br/>• Sửa chuẩn Ruby Furigana nằm trên Kanji, Enter lần 2, chống lộ đáp án, font Noto Sans JP"]
         P02["P0.2 (High - Đã hoàn thành): Ổn định Store, Mạng, ErrorBoundary & PWA Offline<br/>• Sửa Mistake Vault collision, bỏ || {} selector React 19, Streak qua ngày, Heatmap UTC<br/>• Gộp SakuraMatch + settings vào Backup/Restore, AbortController, ErrorBoundary, Pre-cache<br/>• Mốc chốt: Hoàn thành P0.2 ➔ Merge project-update-temp về main"]
+        P03["P0.3 (High/Medium - Đã hoàn thành): Vá dứt điểm Runtime, Audio/Speech, Logic & UI<br/>• Tách side-effect khỏi updater SakuraMatch, cleanup timer/SpeechSynthesis, SW DEV await<br/>• Siết Levenshtein typingValidator, sửa regex は➔わ Kaiwa, Backup/MistakeVault & Canvas<br/>• Modal A11y (role=dialog, Escape), Heatmap scroll/tap, Kanji/Kana/Vocab/Quiz edge cases"]
         P11["P1.1 (High - Tiền đề Backend): Routing, Services Async & Sync Queue<br/>• Gắn react-router-dom, tách 22 chỗ import cứng src/data/*.js sang src/services/ async/await<br/>• Chuẩn hóa Canonical IDs khớp SQL & hàng đợi Offline Sync Queue"]
         P12["P1.2 (Medium-High): Cỗ máy Trí nhớ Não bộ FSRS (src/utils/fsrsAlgo.js)<br/>• Thay thế SM-2 bằng giải thuật Anki hiện đại (Stability, Difficulty, Retrievability)<br/>• Giảm 25% số lần ôn tập thừa, bảo toàn 100% dữ liệu cũ"]
         P21["P2.1 (High): Backend Fullstack Java Core & Spring Boot 3<br/>• Java Core Engine, Spring Security 6 JWT, PostgreSQL/MySQL, Caching Redis<br/>• API /api/v1/progress/sync & Cronjob 00:00"]
@@ -30,7 +31,8 @@ flowchart TD
 
     Milestone_Done --> P01
     P01 --> P02
-    P02 --> P11
+    P02 --> P03
+    P03 --> P11
     P11 --> P12
     P12 --> P21
     P21 --> P22
@@ -75,6 +77,23 @@ flowchart TD
     + Bổ sung `AbortController` hủy yêu cầu dịch cũ khi gõ nhanh và sửa lỗi stale `lang` trong `Translator.jsx`.
     + Bọc `ErrorBoundary` bảo vệ ứng dụng khỏi màn hình trắng và hoàn thiện chiến lược **pre-cache PWA Offline** trong Service Worker.
   - **Cột mốc Git:** *Hoàn thành xong `P0.2` thì **Merge `project-update-temp` về `main`**.*
+
+---
+
+### 🔧 P0.3 (High/Medium - Đã hoàn thành): Vá Dứt Điểm Runtime, Audio/Speech, Validator & UI/Modal
+* **Mục tiêu:** Dọn sạch toàn bộ bug runtime, lifecycle/memory leak, edge-case chấm điểm và tương tác giao diện trước khi bước sang kiến trúc `P1.1`.
+* **Các hạng mục đã hoàn thành:**
+  - **Runtime, Timer, Audio/Speech & PWA SW:**
+    + Tách side-effect ra khỏi `setSecondsLeft` updater (tránh chạy đúp dưới `StrictMode`), cleanup `mismatchTimerRef` và ổn định `React.memo` của `MatchCard` trong `SakuraMatchScreen.jsx`.
+    + Ngăn `useAudioPlayer.js` đọc nguyên đường dẫn URL khi file audio lỗi (bổ sung `fallbackText`), và dọn `speechSynthesis.cancel()` / `stopAudio()` khi unmount ở `VocabScreen`, `KanaScreen`, `Translator`, `KanjiDetailModal`, `MistakeVaultModal`.
+    + Reset `fullTranscriptRef` trước khi bắn `onResult` trong `useSpeechRecognition.js`; `await` đồng bộ gỡ SW/cache ở DEV + bắt `controllerchange` ở PROD (`registerServiceWorker.js`) và fail-fast marker SW trong `vite.config.js`.
+  - **Logic nghiệp vụ & Toàn vẹn dữ liệu:**
+    + Siết dung sai Levenshtein ở `typingValidator.js` (yêu cầu từ dài hơn & khớp tuyệt đối chữ số để không nhận nhầm số/thứ/ngày/tháng và từ ngắn), hỗ trợ Katakana ➔ Hiragana và sửa gợi ý OCR; sửa regex chuẩn hóa trợ từ `は ➔ わ` ở `stringUtils.js`; chống `NaN`/interval=0 ở `srsAlgo.js`.
+    + Sửa `importAllData` (`progressStore.js`) không trộn dữ liệu cũ khi file sao lưu thiếu section; vá đồng bộ kỷ lục, `reader.onerror`, reset state khi đóng ở `BackupRestoreModal.jsx`; dọn timer, reset `activeMode`, xác nhận 2 bước xóa hết và hỗ trợ ID ngữ pháp `L01_G01` ở `MistakeVaultModal.jsx`.
+  - **UI/UX, Canvas & Modal Accessibility:**
+    + Sửa `KanjiCanvasPad.jsx` (bỏ `e.preventDefault` passive, thêm `onTouchCancel`, chống race condition Undo bằng token/ref); sửa tooltip cuộn ngang + hỗ trợ chạm mobile ở `StatsHeatmap.jsx`; gắn `role="dialog"`/`aria-modal`/`Escape` cho các modal và sửa `Escape` ở `MatchVictoryModal.jsx`.
+    + Chống bấm đúp SM-2 ở `Flashcard.jsx`; sửa prop `GrammarCard.jsx`; thêm empty-state ở `VocabScreen.jsx`; sửa nhãn tổng chữ Kanji & cho phép ôn pool < 4 ở `KanjiQuizSetupView.jsx`; sửa `KanaScreen.jsx`, fallback distractor `useQuizEngine.js`, `SakuraGarden.jsx` và precompute tìm kiếm trong `localDictionary.js`.
+  - **Cột mốc Git:** *Hoàn thành `P0.3` ➔ đẩy lên `main` và đồng bộ `project-update-temp` để sẵn sàng cho `P1.1`.*
 
 ---
 
