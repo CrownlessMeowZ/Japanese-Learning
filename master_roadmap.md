@@ -1,7 +1,7 @@
 # 🌸 Kế Hoạch Kỹ Thuật Tổng Thể & Lộ Trình Tiến Hóa Tương Lai (Nihongo Master Roadmap)
 
 > [!NOTE]
-> **Định hướng kiến trúc:** Dự án vận hành theo mô hình **Client-Side Native / Offline-First PWA** (Không độ trễ, lưu trữ bảo mật qua Zustand Atomic Selectors + LocalStorage, tương thích ngoại tuyến).
+> **Định hướng kiến trúc:** Dự án vận hành theo mô hình **Offline-First PWA 4 tầng** (React 19.2 + React Router 7 + Async Services `src/services/` + Cỗ máy trí nhớ **FSRS-4.5** + Zustand `persist v3` Atomic Selectors & **Offline Sync Queue**, sẵn sàng đấu nối Backend Java Spring Boot ở `P2.1`).
 
 ---
 
@@ -21,7 +21,7 @@ flowchart TD
         P02["P0.2 (High - Đã hoàn thành): Ổn định Store, Mạng, ErrorBoundary & PWA Offline<br/>• Sửa Mistake Vault collision, bỏ || {} selector React 19, Streak qua ngày, Heatmap UTC<br/>• Gộp SakuraMatch + settings vào Backup/Restore, AbortController, ErrorBoundary, Pre-cache<br/>• Mốc chốt: Hoàn thành P0.2 ➔ Merge project-update-temp về main"]
         P03["P0.3 (High/Medium - Đã hoàn thành): Vá dứt điểm Runtime, Audio/Speech, Logic & UI<br/>• Tách side-effect khỏi updater SakuraMatch, cleanup timer/SpeechSynthesis, SW DEV await<br/>• Siết Levenshtein typingValidator, sửa regex は➔わ Kaiwa, Backup/MistakeVault & Canvas<br/>• Modal A11y (role=dialog, Escape), Heatmap scroll/tap, Kanji/Kana/Vocab/Quiz edge cases"]
         P11["P1.1 (High - Đã hoàn thành): Routing, Services Async & Sync Queue<br/>• Gắn BrowserRouter react-router-dom, cấu hình vercel.json + _redirects + SW App Shell<br/>• Tách 23 chỗ import cứng src/data/*.js sang src/services/ async/await, gỡ giới hạn 1..15<br/>• Chuẩn hóa Canonical IDs (L01_V001, L01_G01, K001, L01_K01) & Offline Sync Queue"]
-        P12["P1.2 (Medium-High - Đã hoàn thành): Cỗ máy Trí nhớ Não bộ FSRS (src/utils/fsrsAlgo.js)<br/>• Thay thế SM-2 bằng FSRS-4.5 (Stability, Difficulty, Retrievability) + 4 nút Flashcard<br/>• Giảm 25% số lần ôn tập thừa, bảo toàn & nâng cấp 100% dữ liệu SM-2 cũ"]
+        P12["P1.2 (Medium-High - Đã hoàn thành): Cỗ máy Trí nhớ Não bộ FSRS (src/utils/fsrsAlgo.js)<br/>• Thay thế SM-2 bằng FSRS-4.5 (Stability, Difficulty, Retrievability) + 4 nút Flashcard<br/>• Giảm 25% lần ôn thừa, di cư 100% dữ liệu SM-2 cũ & Backup v3 tách Từ vựng/Ngữ pháp"]
         P21["P2.1 (High): Backend Fullstack Java Core & Spring Boot 3<br/>• Java Core Engine, Spring Security 6 JWT, PostgreSQL/MySQL, Caching Redis<br/>• API /api/v1/progress/sync & Cronjob 00:00"]
         P22["P2.2 (Medium): Đấu Trường Trí Tuệ Kotoba Wordle (言葉ワードル)<br/>• Đoán từ 2-6 ô theo ngày, Bàn phím lai IME + Popover biến âm, AI Hint bảo mật<br/>• Kết nối Backend + Cronjob 00:00 + Redis Sorted Sets từ P2.1"]
         P23["P2.3 (Medium): Mở rộng Giáo trình JLPT N4 (Bài 16–30)<br/>• Bổ sung 15 bài học tiếp theo (~1.000 từ vựng N4, 60 ngữ pháp phức hợp)"]
@@ -119,6 +119,8 @@ flowchart TD
   - Cài đặt thuật toán **FSRS-4.5** hoàn chỉnh không thư viện ngoài trong `src/utils/fsrsAlgo.js` (chống cày nhồi cùng ngày, bảo toàn dấu vết trí nhớ *post-lapse* khi quên, dự báo khoảng cách 4 mức đánh giá).
   - Nâng cấp `src/store/progressStore.js` (`version: 3`), `src/hooks/useProgress.js` (`useLearnedItemRecord`, `getItemMemory`), và `src/utils/statsUtils.js` (`avgRetrievability`, `avgStability`, `dueCount`); tự động nâng cấp không mất dữ liệu SM-2 & Backup cũ (`migrateSM2ToFSRS`).
   - Nâng cấp `Flashcard.jsx` với 4 nút chuẩn Anki (`Quên / Khó / Nhớ / Dễ`) kèm dự báo ngày ôn và huy hiệu `R%`, đồng bộ nhãn & chỉ số FSRS trên `VocabScreen`, `QuizConfigView`, `QuizResultView`, `StatsScreen`, `LessonModal`, `WelcomeScreen`.
+  - Tách bạch chính xác số đếm Từ vựng và Mẫu ngữ pháp trong gói **Sao lưu & Khôi phục JSON `v3`** tại `src/components/Backup/BackupRestoreModal.jsx`.
+  - **Cột mốc Git:** *Hoàn thành `P1.1` & `P1.2` ➔ Merge `project-update-temp` về `main` trước khi chuyển sang giai đoạn Backend `P2.1`.*
 
 ---
 
