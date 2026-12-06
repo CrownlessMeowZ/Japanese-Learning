@@ -5,6 +5,29 @@ import { useSettingsStore } from '../../store/settingsStore';
 import { validateAndSanitizeBackup } from '../../store/progressStore';
 import { loadHighscoresFromStorage } from '../Match/matchUtils';
 import { getTodayDateString } from '../../utils/srsAlgo';
+import { toCanonicalGrammarId } from '../../utils/canonicalIds';
+
+const countLearnedByType = (itemsObj = {}) => {
+  if (!itemsObj || typeof itemsObj !== 'object') {
+    return { vocabCount: 0, grammarCount: 0 };
+  }
+  let vocabCount = 0;
+  const grammarKeys = new Set();
+
+  for (const [key, item] of Object.entries(itemsObj)) {
+    if (!item) continue;
+    if (item.type === 'grammar') {
+      grammarKeys.add(toCanonicalGrammarId(key));
+    } else if (item.type === 'vocab' || !item.type) {
+      vocabCount++;
+    }
+  }
+
+  return {
+    vocabCount,
+    grammarCount: grammarKeys.size,
+  };
+};
 
 /**
  * BackupRestoreModal - Trung tâm Sao Lưu & Khôi Phục Dữ Liệu Học Tập (100% Local JSON)
@@ -70,7 +93,7 @@ export const BackupRestoreModal = ({ isOpen, onClose }) => {
     try {
       const matchHighscores = loadHighscoresFromStorage();
       const backupPayload = {
-        version: 2,
+        version: 3,
         appName: 'Nihongo Master',
         exportedAt: new Date().toISOString(),
         current_lesson: currentLesson,
@@ -138,7 +161,7 @@ export const BackupRestoreModal = ({ isOpen, onClose }) => {
         const success = importAllData(parsed);
         if (success) {
           const sanitized = validation.data;
-          const vocabCount = Object.keys(sanitized.learned_items || {}).length;
+          const { vocabCount, grammarCount } = countLearnedByType(sanitized.learned_items);
           const kanjiCount = Object.keys(sanitized.kanji_learned || {}).length;
           const importedMatchCount = sanitized.sakura_match_highscores
             ? Object.keys(sanitized.sakura_match_highscores).length
@@ -147,7 +170,7 @@ export const BackupRestoreModal = ({ isOpen, onClose }) => {
 
           setMessage({
             type: 'success',
-            text: `🎉 Khôi phục thành công! Đã nạp ${vocabCount} từ vựng, ${kanjiCount} chữ Hán${importedMatchCount > 0 ? `, ${importedMatchCount} kỷ lục Sakura Match` : ''}${sanitized.settings ? ' và cài đặt hiển thị' : ''}.`,
+            text: `🎉 Khôi phục thành công! Đã nạp ${vocabCount} từ vựng${grammarCount > 0 ? `, ${grammarCount} mẫu ngữ pháp` : ''}, ${kanjiCount} chữ Hán${importedMatchCount > 0 ? `, ${importedMatchCount} kỷ lục Sakura Match` : ''}${sanitized.settings ? ' và cài đặt hiển thị' : ''}.`,
           });
         } else {
           setMessage({
@@ -194,7 +217,8 @@ export const BackupRestoreModal = ({ isOpen, onClose }) => {
     });
   };
 
-  const vocabLearnedCount = Object.keys(learnedItems || {}).length;
+  const { vocabCount: vocabLearnedCount, grammarCount: grammarLearnedCount } =
+    countLearnedByType(learnedItems);
   const kanjiLearnedCount = Object.keys(kanjiLearned || {}).length;
   const mistakeCount = Object.keys(mistakeVault || {}).length;
 
@@ -254,7 +278,7 @@ export const BackupRestoreModal = ({ isOpen, onClose }) => {
             </div>
           </div>
           <div style={{ fontSize: '0.75rem', color: '#64748b', marginTop: '10px', textAlign: 'center' }}>
-            Kèm theo <strong>{matchRecordCount}</strong> kỷ lục Sakura Match • <strong>{syncQueue?.length ?? 0}</strong> thao tác chờ đồng bộ • Furigana ({showFurigana ? 'Đang bật' : 'Đang ẩn'})
+            Kèm theo <strong>{grammarLearnedCount}</strong> mẫu ngữ pháp • <strong>{matchRecordCount}</strong> kỷ lục Sakura Match • <strong>{syncQueue?.length ?? 0}</strong> thao tác chờ đồng bộ • Furigana ({showFurigana ? 'Đang bật' : 'Đang ẩn'})
           </div>
         </div>
 
