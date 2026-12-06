@@ -2,6 +2,7 @@ import { useCallback, useMemo } from 'react';
 import { useShallow } from 'zustand/react/shallow';
 import { useProgressStore, healMistakeVault } from '../store/progressStore';
 import { getTodayDateString } from '../utils/srsAlgo';
+import { isCardDue, getCardMemorySnapshot } from '../utils/fsrsAlgo';
 import {
   getIdLookupCandidates,
   toCanonicalId,
@@ -32,6 +33,8 @@ const resolveItemRecord = (learnedItems, id, type = null) => {
 export const useDailyStreak = () => useProgressStore((state) => state.daily_streak ?? DEFAULT_DAILY_STREAK);
 export const useBonsaiState = () => useProgressStore((state) => state.bonsai_state ?? DEFAULT_BONSAI_STATE);
 export const useLearnedItems = () => useProgressStore((state) => state.learned_items ?? EMPTY_OBJECT);
+export const useLearnedItemRecord = (id) =>
+  useProgressStore((state) => (id ? state.learned_items?.[id] ?? null : null));
 export const useKanjiLearned = () => useProgressStore((state) => state.kanji_learned ?? EMPTY_OBJECT);
 export const useCurrentLesson = () => useProgressStore((state) => state.current_lesson);
 export const useActivityHistory = () => useProgressStore((state) => state.activity_history ?? EMPTY_OBJECT);
@@ -172,7 +175,7 @@ export const useProgress = () => {
     [learnedItems]
   );
 
-  // Lọc các từ cần ôn tập hôm nay theo thuật toán SM-2 (chưa học hoặc nextReviewDate <= hôm nay)
+  // Lọc các từ cần ôn tập hôm nay theo thuật toán FSRS (chưa học hoặc nextReviewDate <= hôm nay)
   const getDueItems = useCallback(
     (lessonId, lessonItemIds = []) => {
       const today = getTodayDateString();
@@ -189,15 +192,15 @@ export const useProgress = () => {
         .filter((id) => {
           if (!id) return false;
           const record = resolveItemRecord(learnedItems, id);
-          // Chưa từng học -> đến lượt học
-          if (!record) return true;
-          // Đã học -> kiểm tra xem đã đến hạn ôn tập chưa
-          if (!record.nextReviewDate || record.nextReviewDate <= today) {
-            return true;
-          }
-          return false;
+          // Chưa từng học hoặc đến hạn ôn tập FSRS -> đưa vào danh sách cần ôn
+          return isCardDue(record, today);
         });
     },
+    [learnedItems]
+  );
+
+  const getItemMemory = useCallback(
+    (id, type = null) => getCardMemorySnapshot(resolveItemRecord(learnedItems, id, type)),
     [learnedItems]
   );
 
@@ -254,6 +257,7 @@ export const useProgress = () => {
     toggleKanjiLearned,
     reviewItem,
     getDueItems,
+    getItemMemory,
     getCompletionRate,
     waterBonsai,
     recordMistake,

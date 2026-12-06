@@ -42,7 +42,7 @@ export const QuizResultView = ({
 
       <p style={{ color: '#64748b', fontSize: '0.95rem', marginBottom: '24px', lineHeight: '1.5', maxWidth: '520px', margin: '0 auto 24px' }}>
         {isPassed
-          ? 'Tiến độ ôn tập SM-2 đã được cập nhật! Các từ trả lời đúng sẽ kéo dài khoảng cách ôn tập để củng cố trí nhớ dài hạn.'
+          ? 'Tiến độ trí nhớ FSRS đã được cập nhật! Các từ trả lời đúng sẽ tăng Độ ổn định (Stability) để kéo dài lịch ôn hợp lý.'
           : 'Các từ trả lời sai đã được tự động ghi nhận vào Hộp Cứu Hộ Điểm Yếu (Mistake Vault) để bạn luyện tập bổ sung.'}
       </p>
 

@@ -1,6 +1,11 @@
 import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
-import { calculateSM2, getTodayDateString, addDaysToDate } from '../utils/srsAlgo.js';
+import { getTodayDateString, addDaysToDate } from '../utils/srsAlgo.js';
+import {
+  calculateFSRSFromQuality,
+  migrateSM2ToFSRS,
+  FSRS_ALGORITHM_VERSION,
+} from '../utils/fsrsAlgo.js';
 import {
   findContentItemSync,
   getMaxLessonIdSync,
@@ -24,6 +29,22 @@ export const SAKURA_HIGHSCORE_STORAGE_KEY = 'nihongo_master_sakura_match_highsco
 const DATE_KEY_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 
 const isPlainObject = (val) => Boolean(val) && typeof val === 'object' && !Array.isArray(val);
+
+const createSafeStorage = () => {
+  if (typeof localStorage !== 'undefined') {
+    return localStorage;
+  }
+  const memory = new Map();
+  return {
+    getItem: (name) => (memory.has(name) ? memory.get(name) : null),
+    setItem: (name, value) => {
+      memory.set(name, String(value));
+    },
+    removeItem: (name) => {
+      memory.delete(name);
+    },
+  };
+};
 
 const notifyHighscoresUpdated = () => {
   if (typeof window !== 'undefined') {
@@ -338,13 +359,13 @@ export const migrateStateToCanonicalIds = (rawState = {}) => {
         (matched && matched.id) ||
         toCanonicalId(rawKey, inferredType, { charToIdMap: kanjiCharMap });
       const ef = Number(entry.easinessFactor);
-      const normalizedEntry = {
+      const normalizedEntry = migrateSM2ToFSRS({
         ...entry,
         type: inferredType,
         repetition: Math.max(0, Math.round(Number(entry.repetition) || 0)),
         interval: Math.max(0, Math.round(Number(entry.interval) || 0)),
         easinessFactor: Number.isFinite(ef) && ef >= 1.3 ? ef : 2.5,
-      };
+      });
 
       const prev = cleanedLearned[canonicalKey];
       if (!prev) {
@@ -355,6 +376,8 @@ export const migrateStateToCanonicalIds = (rawState = {}) => {
         const newer = curRev >= prevRev ? normalizedEntry : prev;
         cleanedLearned[canonicalKey] = {
           ...newer,
+          stability: Math.max(prev.stability || 0, normalizedEntry.stability || 0),
+          reps: Math.max(prev.reps || 0, normalizedEntry.reps || 0),
           repetition: Math.max(prev.repetition || 0, normalizedEntry.repetition || 0),
           interval: Math.max(prev.interval || 0, normalizedEntry.interval || 0),
           learnedAt: prev.learnedAt || normalizedEntry.learnedAt,
@@ -879,6 +902,13 @@ export const useProgressStore = create(
           } else {
             currentItems[canonicalId] = {
               type,
+              srsAlgorithm: FSRS_ALGORITHM_VERSION,
+              stability: 0,
+              difficulty: 0,
+              retrievability: 0,
+              reps: 0,
+              lapses: 0,
+              state: 'new',
               repetition: 0,
               interval: 0,
               easinessFactor: 2.5,
@@ -1039,7 +1069,7 @@ export const useProgressStore = create(
         },
 
         /**
-         * Cập nhật tiến độ Spaced Repetition (SM-2) sau một phiên ôn tập
+         * Cập nhật tiến độ Spaced Repetition (FSRS-4.5) sau một phiên ôn tập
          * Tự động liên kết với Hộp Cứu Hộ khi trả lời sai (quality < 3) hoặc sửa đúng (quality >= 4)
          * @param {string|number} id ID của item (từ vựng / ngữ pháp)
          * @param {string} [type='vocab'] Loại item ('vocab' | 'grammar' | 'kaiwa')
@@ -1055,6 +1085,13 @@ export const useProgressStore = create(
           const currentItems = { ...get().learned_items };
           const existing = currentItems[canonicalId] || currentItems[id] || {
             type,
+            srsAlgorithm: FSRS_ALGORITHM_VERSION,
+            stability: 0,
+            difficulty: 0,
+            retrievability: 0,
+            reps: 0,
+            lapses: 0,
+            state: 'new',
             repetition: 0,
             interval: 0,
             easinessFactor: 2.5,
@@ -1065,20 +1102,17 @@ export const useProgressStore = create(
             delete currentItems[id];
           }
 
-          // Tính toán thông số SM-2 mới
-          const sm2 = calculateSM2(
-            quality,
-            existing.interval,
-            existing.repetition,
-            existing.easinessFactor
-          );
+          // Tính toán thông số FSRS-4.5 mới (Stability, Difficulty, Retrievability & tương thích SM-2)
+          const fsrs = calculateFSRSFromQuality(quality, existing, {
+            nowDateStr: today,
+          });
 
           // Ngày ôn tập kế tiếp = Ngày hôm nay + interval (ngày)
-          const nextReviewDate = addDaysToDate(today, sm2.interval);
+          const nextReviewDate = addDaysToDate(today, fsrs.interval);
 
           currentItems[canonicalId] = {
             ...existing,
-            ...sm2,
+            ...fsrs,
             type: type || existing.type,
             nextReviewDate,
             lastReviewedAt: new Date().toISOString(),
@@ -1107,10 +1141,8 @@ export const useProgressStore = create(
     },
     {
       name: 'nihongo_progress_storage_v1',
-      storage: createJSONStorage(() =>
-        typeof localStorage !== 'undefined' ? localStorage : undefined
-      ),
-      version: 2,
+      storage: createJSONStorage(createSafeStorage),
+      version: 3,
       migrate: (persistedState) => {
         if (!persistedState || typeof persistedState !== 'object') return persistedState;
         return migrateStateToCanonicalIds(persistedState);

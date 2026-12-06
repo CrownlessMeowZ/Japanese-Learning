@@ -5,6 +5,7 @@ import {
   getLessonGrammarSync,
 } from '../services/contentService.js';
 import { getIdLookupCandidates, toCanonicalGrammarId } from './canonicalIds.js';
+import { getCardMemorySnapshot } from './fsrsAlgo.js';
 
 // Single Source of Truth (SSOT): Tự động tính toán tổng số từ Content Service
 const initialMeta = getCurriculumMetaSync();
@@ -28,19 +29,41 @@ export function calculateCompetencyRadar(
   kaiwaScores = {},
   kanaPractice = {}
 ) {
-  // 1. Kỹ năng Từ vựng (Vocabulary)
+  // 1. Kỹ năng Từ vựng (Vocabulary & FSRS Memory)
   let vocabLearnedCount = 0;
-  let vocabMasteredCount = 0; // Đã chuyển vào trí nhớ dài hạn (interval >= 14 hoặc repetition >= 3)
+  let vocabMasteredCount = 0; // Đã chuyển vào trí nhớ dài hạn (stability >= 14 hoặc interval >= 14 hoặc repetition >= 3)
+  let vocabReviewedCount = 0;
+  let vocabDueCount = 0;
+  let sumRetrievability = 0;
+  let sumStability = 0;
 
   for (const item of Object.values(learnedItems)) {
     if (!item) continue;
     if (item.type === 'vocab' || !item.type) {
       vocabLearnedCount++;
-      if ((item.interval && item.interval >= 14) || (item.repetition && item.repetition >= 3)) {
+      if (
+        (item.stability && item.stability >= 14) ||
+        (item.interval && item.interval >= 14) ||
+        (item.repetition && item.repetition >= 3)
+      ) {
         vocabMasteredCount++;
+      }
+      const snap = getCardMemorySnapshot(item);
+      if (snap.isReviewed) {
+        vocabReviewedCount++;
+        sumRetrievability += snap.retrievabilityPercent;
+        sumStability += snap.stability;
+      }
+      if (snap.isDue) {
+        vocabDueCount++;
       }
     }
   }
+
+  const avgRetrievability =
+    vocabReviewedCount > 0 ? Math.round(sumRetrievability / vocabReviewedCount) : null;
+  const avgStability =
+    vocabReviewedCount > 0 ? Math.round((sumStability / vocabReviewedCount) * 10) / 10 : 0;
 
   // Tỉ lệ từ đã học (tối đa 80 điểm) + Tỉ lệ từ thành thạo (tối đa 20 điểm)
   const vocabCoverage = (vocabLearnedCount / TOTAL_VOCABULARY) * 80;
@@ -145,7 +168,16 @@ export function calculateCompetencyRadar(
 
   return {
     skills: {
-      vocab: { label: 'Từ Vựng', score: vocabScore, count: vocabLearnedCount, total: TOTAL_VOCABULARY, mastered: vocabMasteredCount },
+      vocab: {
+        label: 'Từ Vựng',
+        score: vocabScore,
+        count: vocabLearnedCount,
+        total: TOTAL_VOCABULARY,
+        mastered: vocabMasteredCount,
+        avgRetrievability,
+        avgStability,
+        dueCount: vocabDueCount,
+      },
       kanji: { label: 'Hán Tự', score: kanjiScore, count: kanjiCount, total: TOTAL_KANJI },
       kana: { label: 'Chữ Cái', score: kanaScore, count: Math.min(92, Math.round(kanaScore * 0.92)), total: 92 },
       grammar: { label: 'Ngữ Pháp', score: grammarScore, count: grammarLearnedCount, total: TOTAL_GRAMMAR },

@@ -23,7 +23,7 @@ export const VocabScreen = ({
   const [selectedSection, setSelectedSection] = useState('all');
 
   const { playAudio, stopAudio } = useAudioPlayer();
-  const { checkIsLearned } = useProgress();
+  const { checkIsLearned, getItemMemory } = useProgress();
 
   useEffect(() => {
     return () => {
@@ -139,7 +139,7 @@ export const VocabScreen = ({
             🎴 Luyện Trí Nhớ Flashcard
           </h2>
           <p style={{ color: '#718096', fontSize: '0.9rem', margin: 0 }}>
-            Lật thẻ để kiểm tra nghĩa. Chọn [✅ Đã nhớ] hoặc [❌ Chưa thuộc] để thuật toán SM-2 lập lịch ôn tập.
+            Lật thẻ để kiểm tra nghĩa. Đánh giá 4 mức [Quên / Khó / Nhớ / Dễ] để thuật toán FSRS tính lịch ôn tối ưu.
           </p>
         </div>
 
@@ -283,6 +283,8 @@ export const VocabScreen = ({
         <div key={selectedSection} className="sakura-fade-in" style={styles.wordGrid}>
           {filteredWords.map((word, idx) => {
             const isLearned = checkIsLearned(word.id);
+            const mem = isLearned ? getItemMemory(word.id, 'vocab') : null;
+            const isDueReview = Boolean(mem?.isReviewed && mem?.isDue);
             const sound = word.hiragana || word.kanji;
 
             return (
@@ -290,8 +292,8 @@ export const VocabScreen = ({
                 key={word.id || idx}
                 style={{
                   ...styles.wordCard,
-                  borderColor: isLearned ? '#a7f3d0' : '#f0e2e7',
-                  backgroundColor: isLearned ? '#f0fdf4' : '#ffffff',
+                  borderColor: isDueReview ? '#fde68a' : isLearned ? '#a7f3d0' : '#f0e2e7',
+                  backgroundColor: isDueReview ? '#fffbeb' : isLearned ? '#f0fdf4' : '#ffffff',
                 }}
               >
                 <div style={styles.wordCardHeader}>
@@ -299,7 +301,20 @@ export const VocabScreen = ({
 
                   <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
                     {isLearned && (
-                      <span style={styles.learnedChip}>✓ Đã thuộc</span>
+                      <span
+                        style={isDueReview ? styles.dueChip : styles.learnedChip}
+                        title={
+                          mem?.isReviewed
+                            ? `FSRS: Độ nhớ ${mem.retrievabilityPercent}% • Độ ổn định S=${mem.stability} ngày`
+                            : 'Đã đánh dấu học'
+                        }
+                      >
+                        {mem?.isReviewed
+                          ? isDueReview
+                            ? `⏰ Cần ôn • ${mem.retrievabilityPercent}%`
+                            : `✓ Đã thuộc • ${mem.retrievabilityPercent}%`
+                          : '✓ Đã thuộc'}
+                      </span>
                     )}
 
                     <button
@@ -461,6 +476,14 @@ const styles = {
     fontWeight: '700',
     color: '#059669',
     backgroundColor: '#d1fae5',
+    padding: '2px 8px',
+    borderRadius: '10px',
+  },
+  dueChip: {
+    fontSize: '0.72rem',
+    fontWeight: '700',
+    color: '#b45309',
+    backgroundColor: '#fef3c7',
     padding: '2px 8px',
     borderRadius: '10px',
   },

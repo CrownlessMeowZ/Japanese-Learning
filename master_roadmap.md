@@ -21,7 +21,7 @@ flowchart TD
         P02["P0.2 (High - Đã hoàn thành): Ổn định Store, Mạng, ErrorBoundary & PWA Offline<br/>• Sửa Mistake Vault collision, bỏ || {} selector React 19, Streak qua ngày, Heatmap UTC<br/>• Gộp SakuraMatch + settings vào Backup/Restore, AbortController, ErrorBoundary, Pre-cache<br/>• Mốc chốt: Hoàn thành P0.2 ➔ Merge project-update-temp về main"]
         P03["P0.3 (High/Medium - Đã hoàn thành): Vá dứt điểm Runtime, Audio/Speech, Logic & UI<br/>• Tách side-effect khỏi updater SakuraMatch, cleanup timer/SpeechSynthesis, SW DEV await<br/>• Siết Levenshtein typingValidator, sửa regex は➔わ Kaiwa, Backup/MistakeVault & Canvas<br/>• Modal A11y (role=dialog, Escape), Heatmap scroll/tap, Kanji/Kana/Vocab/Quiz edge cases"]
         P11["P1.1 (High - Đã hoàn thành): Routing, Services Async & Sync Queue<br/>• Gắn BrowserRouter react-router-dom, cấu hình vercel.json + _redirects + SW App Shell<br/>• Tách 23 chỗ import cứng src/data/*.js sang src/services/ async/await, gỡ giới hạn 1..15<br/>• Chuẩn hóa Canonical IDs (L01_V001, L01_G01, K001, L01_K01) & Offline Sync Queue"]
-        P12["P1.2 (Medium-High): Cỗ máy Trí nhớ Não bộ FSRS (src/utils/fsrsAlgo.js)<br/>• Thay thế SM-2 bằng giải thuật Anki hiện đại (Stability, Difficulty, Retrievability)<br/>• Giảm 25% số lần ôn tập thừa, bảo toàn 100% dữ liệu cũ"]
+        P12["P1.2 (Medium-High - Đã hoàn thành): Cỗ máy Trí nhớ Não bộ FSRS (src/utils/fsrsAlgo.js)<br/>• Thay thế SM-2 bằng FSRS-4.5 (Stability, Difficulty, Retrievability) + 4 nút Flashcard<br/>• Giảm 25% số lần ôn tập thừa, bảo toàn & nâng cấp 100% dữ liệu SM-2 cũ"]
         P21["P2.1 (High): Backend Fullstack Java Core & Spring Boot 3<br/>• Java Core Engine, Spring Security 6 JWT, PostgreSQL/MySQL, Caching Redis<br/>• API /api/v1/progress/sync & Cronjob 00:00"]
         P22["P2.2 (Medium): Đấu Trường Trí Tuệ Kotoba Wordle (言葉ワードル)<br/>• Đoán từ 2-6 ô theo ngày, Bàn phím lai IME + Popover biến âm, AI Hint bảo mật<br/>• Kết nối Backend + Cronjob 00:00 + Redis Sorted Sets từ P2.1"]
         P23["P2.3 (Medium): Mở rộng Giáo trình JLPT N4 (Bài 16–30)<br/>• Bổ sung 15 bài học tiếp theo (~1.000 từ vựng N4, 60 ngữ pháp phức hợp)"]
@@ -107,7 +107,7 @@ flowchart TD
 
 ---
 
-### 🧠 P1.2 (Medium-High): Cỗ Máy Trí Nhớ Não Bộ FSRS (Free Spaced Repetition Scheduler)
+### 🧠 P1.2 (Medium-High - Đã hoàn thành): Cỗ Máy Trí Nhớ Não Bộ FSRS (Free Spaced Repetition Scheduler)
 * **Mục tiêu:** Nâng cấp thuật toán SuperMemo-2 (SM-2 cổ điển từ năm 1987) lên giải thuật khoa học nhận thức thần kinh **FSRS** (chuẩn mới nhất của Anki 2024–2026).
 * **Bản chất khoa học:**
   - SM-2 chỉ theo dõi 1 hệ số nhân cố định (Easiness Factor).
@@ -115,10 +115,10 @@ flowchart TD
     1. **$S$ (Stability - Độ ổn định):** Số ngày cần thiết để xác suất nhớ một từ giảm xuống còn 90%.
     2. **$D$ (Difficulty - Độ khó cố hữu):** Mức độ khó của từ đó trong não bộ (từ 1 đến 10).
     3. **$R$ (Retrievability - Khả năng truy hồi):** Tỷ lệ phần trăm học viên nhớ được từ đó tại thời điểm hiện tại: $R = (1 + F \cdot t / S)^{-w}$.
-* **Lợi ích thực tế:**
-  - Cắt giảm 20% – 30% khối lượng ôn tập thừa thãi mà vẫn đảm bảo tỷ lệ nhớ trên 90%.
-  - Hoạt động 100% Client-side trong `src/utils/fsrsAlgo.js`, $0\text{ms}$ độ trễ, không cần máy chủ.
-  - Tự động map và nâng cấp dữ liệu SM-2 cũ của người học mà không bị mất lịch sử.
+* **Các hạng mục đã hoàn thành:**
+  - Cài đặt thuật toán **FSRS-4.5** hoàn chỉnh không thư viện ngoài trong `src/utils/fsrsAlgo.js` (chống cày nhồi cùng ngày, bảo toàn dấu vết trí nhớ *post-lapse* khi quên, dự báo khoảng cách 4 mức đánh giá).
+  - Nâng cấp `src/store/progressStore.js` (`version: 3`), `src/hooks/useProgress.js` (`useLearnedItemRecord`, `getItemMemory`), và `src/utils/statsUtils.js` (`avgRetrievability`, `avgStability`, `dueCount`); tự động nâng cấp không mất dữ liệu SM-2 & Backup cũ (`migrateSM2ToFSRS`).
+  - Nâng cấp `Flashcard.jsx` với 4 nút chuẩn Anki (`Quên / Khó / Nhớ / Dễ`) kèm dự báo ngày ôn và huy hiệu `R%`, đồng bộ nhãn & chỉ số FSRS trên `VocabScreen`, `QuizConfigView`, `QuizResultView`, `StatsScreen`, `LessonModal`, `WelcomeScreen`.
 
 ---
 
@@ -211,8 +211,9 @@ flowchart TD
 ---
 
 ## 🛡️ Tiêu Chuẩn Kỹ Thuật Đã Đạt Được Đến Hiện Tại
-- **Framework:** React 19.2 + Vite 8.3 (Rolldown Rust Bundler).
-- **Linter:** Oxlint đạt **0 warnings, 0 errors** trên toàn bộ 71 files.
-- **Build Time:** 349ms cho 97 modules (đã tách riêng `vendor.js` và `index.js`).
-- **State Management:** Zustand 5.0 với Atomic Selectors + `useShallow`.
+- **Framework:** React 19.2 + React Router 7 + Vite 8.3 (Rolldown Rust Bundler).
+- **Linter:** Oxlint đạt **0 warnings, 0 errors** trên toàn bộ 86 files.
+- **Build:** 119 modules biên dịch dưới 1 giây (đã tách riêng `vendor.js`, `index.js` và code-splitting theo màn hình).
+- **State Management:** Zustand 5.0 với Atomic Selectors + `useShallow` + Persist `v3` & Offline Sync Queue.
+- **Memory Engine:** FSRS-4.5 (`Stability`, `Difficulty`, `Retrievability`) tương thích ngược 100% dữ liệu SM-2 cũ.
 - **IME:** WanaKana 5.3 chuẩn hóa 100% quốc tế.

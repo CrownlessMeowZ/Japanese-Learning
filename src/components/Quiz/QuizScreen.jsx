@@ -17,7 +17,7 @@ import '../../styles/quiz.css';
 
 /**
  * QuizScreen Component (Orchestrator Pattern)
- * Điều phối luồng làm bài và kết nối State/SM-2 Logic với 4 Dumb Views:
+ * Điều phối luồng làm bài và kết nối State/FSRS Logic với 4 Dumb Views:
  * 1. QuizConfigView: Màn hình thiết lập chế độ, phạm vi bài học và số lượng câu hỏi
  * 2. QuizChoiceView: Chế độ trắc nghiệm 4 lựa chọn (Nghĩa -> Từ, Từ -> Nghĩa, Luyện nghe)
  * 3. QuizDictationView: Chế độ luyện gõ phím WanaKana & Nghe chép chính tả (Dictation)
@@ -56,7 +56,7 @@ export const QuizScreen = ({ lessonId = 1, rawQuestions = [], onBack }) => {
   // 5. Số lượng câu hỏi mỗi phiên
   const [questionCount, setQuestionCount] = useState(10);
 
-  // 6. Bộ lọc: Chỉ ôn từ đến hạn SM-2 hay toàn bộ
+  // 6. Bộ lọc: Chỉ ôn từ đến hạn FSRS hay toàn bộ
   const [onlyDue, setOnlyDue] = useState(true);
 
   // 7. Tự động phát âm thanh khi vào câu hỏi mới
@@ -92,7 +92,7 @@ export const QuizScreen = ({ lessonId = 1, rawQuestions = [], onBack }) => {
     [scopeWords]
   );
 
-  // Danh sách từ đến hạn ôn tập SM-2 trong phạm vi hiện tại
+  // Danh sách từ đến hạn ôn tập FSRS trong phạm vi hiện tại
   const currentScopeId = selectedScope === 'current' ? lessonId : selectedScope;
   const dueIds = useMemo(() => {
     return getDueItems(currentScopeId, activePool);
@@ -146,7 +146,7 @@ export const QuizScreen = ({ lessonId = 1, rawQuestions = [], onBack }) => {
     startGame(targetPool, activePool, count);
   }, [questionFormat, dueQuestions, activePool, questionCount, startGame]);
 
-  // --- XỬ LÝ CHỌN ĐÁP ÁN TRẮC NGHIỆM & SM-2 ---
+  // --- XỬ LÝ CHỌN ĐÁP ÁN TRẮC NGHIỆM & FSRS ---
   const onSelectOption = (opt) => {
     if (selectedAnswer !== null) return;
 
@@ -154,7 +154,7 @@ export const QuizScreen = ({ lessonId = 1, rawQuestions = [], onBack }) => {
     const target = currentQuestion?.correctAnswer;
     const targetId = target?.id || target?.kanji || target?.hiragana || currentQuestion?.id;
 
-    // Cập nhật thuật toán SM-2 (Đúng: quality = 4, Sai: quality = 1)
+    // Cập nhật thuật toán FSRS (Đúng: quality = 4 -> Good, Sai: quality = 1 -> Again)
     const quality = isCorrect ? 4 : 1;
     if (targetId) {
       reviewItem(targetId, 'vocab', quality, target);

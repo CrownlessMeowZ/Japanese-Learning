@@ -133,11 +133,11 @@ export const StatsScreen = ({ onBack, onSelectLesson }) => {
 
       {/* 2. Lưới 4 Thẻ Chỉ Số Tổng Quan (Hero Metric Cards) */}
       <div className="stats-metrics-grid">
-        {/* Card 1: Từ Vựng SM-2 SRS */}
+        {/* Card 1: Từ Vựng FSRS SRS */}
         <div className="stats-metric-card">
           <div>
             <div className="stats-metric-header">
-              <span className="stats-metric-label">Từ Vựng (SRS)</span>
+              <span className="stats-metric-label">Từ Vựng (FSRS)</span>
               <div className="stats-metric-icon" style={{ backgroundColor: '#fdf2f8', color: '#e91e8c' }}>
                 📚
               </div>
@@ -148,7 +148,13 @@ export const StatsScreen = ({ onBack, onSelectLesson }) => {
             </div>
           </div>
           <div className="stats-metric-desc">
-            🌟 <strong>{radarData.skills.vocab.mastered}</strong> từ thuộc dài hạn (≥14 ngày)
+            🌟 <strong>{radarData.skills.vocab.mastered}</strong> từ dài hạn (≥14d)
+            {radarData.skills.vocab.avgRetrievability !== null && (
+              <>
+                {' '}
+                • 🧠 Nhớ TB: <strong>{radarData.skills.vocab.avgRetrievability}%</strong>
+              </>
+            )}
           </div>
         </div>
 

@@ -1,12 +1,14 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { useAudioPlayer } from '../../hooks/useAudioPlayer';
-import { useProgress } from '../../hooks/useProgress';
+import { useProgress, useLearnedItemRecord } from '../../hooks/useProgress';
+import { previewFSRSIntervals, getCardMemorySnapshot } from '../../utils/fsrsAlgo';
 import { FuriganaText } from '../FuriganaText';
 
 /**
  * Flashcard Component
  * Thẻ học từ vựng 3D Flip (transform: rotateY(180deg) & preserve-3d)
- * Tích hợp Spaced Repetition (SM-2): [ ❌ Chưa thuộc ] (quality=1) & [ ✅ Đã nhớ ] (quality=4)
+ * Tích hợp FSRS-4.5 với 4 mức đánh giá chuẩn Anki:
+ * [Quên] (q=1) • [Khó] (q=3) • [Nhớ] (q=4) • [Dễ] (q=5)
  */
 export const Flashcard = ({
   item,
@@ -19,6 +21,9 @@ export const Flashcard = ({
   const isSubmittingRef = useRef(false);
   const nextTimerRef = useRef(null);
   const { reviewItem } = useProgress();
+  const cardRecord = useLearnedItemRecord(item?.id);
+  const preview = previewFSRSIntervals(cardRecord || {});
+  const memory = getCardMemorySnapshot(cardRecord);
 
   const soundTarget = item?.hiragana || item?.kanji || item?.audio_url || '';
   const { isPlaying, playAudio, stopAudio } = useAudioPlayer(soundTarget);
@@ -51,7 +56,7 @@ export const Flashcard = ({
     playAudio(soundTarget);
   };
 
-  // Đánh giá SM-2 và chuyển sang thẻ tiếp theo (chống bấm đúp trong 150ms)
+  // Đánh giá FSRS và chuyển sang thẻ tiếp theo (chống bấm đúp trong 150ms)
   const handleReview = (e, quality) => {
     e.stopPropagation();
     if (isSubmittingRef.current) return;
@@ -94,13 +99,31 @@ export const Flashcard = ({
         {/* MẶT TRƯỚC (Front Face): Kanji to rõ + Nút Loa             */}
         {/* ========================================================= */}
         <div style={styles.cardFaceFront}>
-          {/* Top Bar: Counter & Speaker */}
+          {/* Top Bar: Counter, FSRS Memory & Speaker */}
           <div style={styles.cardHeader}>
-            <span style={styles.counterBadge}>
-              {currentIndex + 1} / {totalCount}
-            </span>
+            <div style={styles.headerLeftGroup}>
+              <span style={styles.counterBadge}>
+                {currentIndex + 1} / {totalCount}
+              </span>
+              <span
+                style={{
+                  ...styles.memoryBadge,
+                  ...(memory.isReviewed ? styles.memoryBadgeActive : styles.memoryBadgeNew),
+                }}
+                title={
+                  memory.isReviewed
+                    ? `FSRS Stability: ${memory.stability} ngày • Difficulty: ${memory.difficulty}/10`
+                    : 'Thẻ chưa được chấm điểm FSRS'
+                }
+              >
+                {memory.isReviewed
+                  ? `🧠 Nhớ ${memory.retrievabilityPercent}% • S:${Math.round(memory.stability)}d`
+                  : '🆕 Thẻ mới'}
+              </span>
+            </div>
 
             <button
+              type="button"
               onClick={handleSpeakerClick}
               title={isPlaying ? 'Đang phát...' : 'Nghe phát âm'}
               style={{
@@ -131,16 +154,29 @@ export const Flashcard = ({
         </div>
 
         {/* ========================================================= */}
-        {/* MẶT SAU (Back Face): Furigana, Nghĩa tiếng Việt & 2 Nút SM-2 */}
+        {/* MẶT SAU (Back Face): Furigana, Nghĩa tiếng Việt & 4 Nút FSRS */}
         {/* ========================================================= */}
         <div style={styles.cardFaceBack}>
           {/* Top Bar */}
           <div style={styles.cardHeader}>
-            <span style={styles.categoryBadge}>
-              {item.sectionTitle || item.category || 'Từ vựng'}
-            </span>
+            <div style={styles.headerLeftGroup}>
+              <span style={styles.categoryBadge}>
+                {item.sectionTitle || item.category || 'Từ vựng'}
+              </span>
+              <span
+                style={{
+                  ...styles.memoryBadge,
+                  ...(memory.isReviewed ? styles.memoryBadgeActive : styles.memoryBadgeNew),
+                }}
+              >
+                {memory.isReviewed
+                  ? `🧠 Nhớ ${memory.retrievabilityPercent}% • S:${Math.round(memory.stability)}d`
+                  : '🆕 Thẻ mới'}
+              </span>
+            </div>
 
             <button
+              type="button"
               onClick={handleSpeakerClick}
               title="Nghe lại phát âm"
               style={{
@@ -163,22 +199,46 @@ export const Flashcard = ({
             </div>
           </div>
 
-          {/* Bottom Action: 2 Nút Đánh Giá SM-2 */}
+          {/* Bottom Action: 4 Nút Đánh Giá FSRS-4.5 (Quên / Khó / Nhớ / Dễ) */}
           <div style={styles.actionRow}>
             <button
-              style={styles.btnFail}
-              onClick={(e) => handleReview(e, 1)}
-              title="Chưa nhớ - Ôn lại vào ngày mai"
+              type="button"
+              style={{ ...styles.ratingBtn, ...styles.btnAgain }}
+              onClick={(e) => handleReview(e, preview.again.quality)}
+              title="Quên hoàn toàn - Ôn lại vào ngày mai"
             >
-              ❌ Chưa thuộc
+              <span style={styles.ratingTitle}>Quên</span>
+              <span style={styles.ratingInterval}>{preview.again.label}</span>
             </button>
 
             <button
-              style={styles.btnPass}
-              onClick={(e) => handleReview(e, 4)}
-              title="Đã nhớ - Tăng khoảng cách ôn tập SM-2"
+              type="button"
+              style={{ ...styles.ratingBtn, ...styles.btnHard }}
+              onClick={(e) => handleReview(e, preview.hard.quality)}
+              title="Nhớ nhưng hơi khó - Tăng chậm độ ổn định"
             >
-              ✅ Đã nhớ
+              <span style={styles.ratingTitle}>Khó</span>
+              <span style={styles.ratingInterval}>{preview.hard.label}</span>
+            </button>
+
+            <button
+              type="button"
+              style={{ ...styles.ratingBtn, ...styles.btnGood }}
+              onClick={(e) => handleReview(e, preview.good.quality)}
+              title="Đã nhớ tốt - Chu kỳ tối ưu 90% FSRS"
+            >
+              <span style={styles.ratingTitle}>Nhớ</span>
+              <span style={styles.ratingInterval}>{preview.good.label}</span>
+            </button>
+
+            <button
+              type="button"
+              style={{ ...styles.ratingBtn, ...styles.btnEasy }}
+              onClick={(e) => handleReview(e, preview.easy.quality)}
+              title="Phản xạ cực nhanh - Đẩy xa lịch ôn tập"
+            >
+              <span style={styles.ratingTitle}>Dễ</span>
+              <span style={styles.ratingInterval}>{preview.easy.label}</span>
             </button>
           </div>
         </div>
@@ -191,7 +251,7 @@ const styles = {
   scene: {
     width: '100%',
     maxWidth: '460px',
-    height: '310px',
+    height: '336px',
     margin: '0 auto',
     perspective: '1000px',
   },
@@ -241,6 +301,15 @@ const styles = {
     display: 'flex',
     justifyContent: 'space-between',
     alignItems: 'center',
+    gap: '8px',
+  },
+  headerLeftGroup: {
+    display: 'flex',
+    alignItems: 'center',
+    gap: '6px',
+    flexWrap: 'wrap',
+    minWidth: 0,
+    flex: 1,
   },
   counterBadge: {
     fontSize: '0.85rem',
@@ -250,6 +319,23 @@ const styles = {
     padding: '4px 12px',
     borderRadius: '12px',
   },
+  memoryBadge: {
+    fontSize: '0.74rem',
+    fontWeight: '700',
+    padding: '4px 10px',
+    borderRadius: '12px',
+    whiteSpace: 'nowrap',
+  },
+  memoryBadgeActive: {
+    color: '#0f766e',
+    backgroundColor: '#f0fdfa',
+    border: '1px solid #99f6e4',
+  },
+  memoryBadgeNew: {
+    color: '#64748b',
+    backgroundColor: '#f8fafc',
+    border: '1px solid #e2e8f0',
+  },
   categoryBadge: {
     fontSize: '0.8rem',
     fontWeight: '700',
@@ -257,7 +343,7 @@ const styles = {
     backgroundColor: '#fff0f6',
     padding: '4px 12px',
     borderRadius: '12px',
-    maxWidth: '280px',
+    maxWidth: '175px',
     overflow: 'hidden',
     textOverflow: 'ellipsis',
     whiteSpace: 'nowrap',
@@ -319,32 +405,51 @@ const styles = {
   },
   actionRow: {
     display: 'grid',
-    gridTemplateColumns: '1fr 1fr',
-    gap: '14px',
+    gridTemplateColumns: 'repeat(4, 1fr)',
+    gap: '8px',
     marginTop: '8px',
   },
-  btnFail: {
-    padding: '11px 16px',
-    backgroundColor: '#fff5f5',
-    color: '#e53e3e',
-    border: '1.5px solid #feb2b2',
+  ratingBtn: {
+    padding: '8px 6px',
     borderRadius: '14px',
-    fontSize: '0.92rem',
-    fontWeight: '700',
     cursor: 'pointer',
     transition: 'all 0.2s ease',
+    display: 'flex',
+    flexDirection: 'column',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: '2px',
     textAlign: 'center',
   },
-  btnPass: {
-    padding: '11px 16px',
+  ratingTitle: {
+    fontSize: '0.86rem',
+    fontWeight: '800',
+    lineHeight: 1.2,
+  },
+  ratingInterval: {
+    fontSize: '0.72rem',
+    fontWeight: '600',
+    opacity: 0.9,
+    lineHeight: 1.2,
+  },
+  btnAgain: {
+    backgroundColor: '#fff5f5',
+    color: '#c53030',
+    border: '1.5px solid #feb2b2',
+  },
+  btnHard: {
+    backgroundColor: '#fffbeb',
+    color: '#b45309',
+    border: '1.5px solid #fde68a',
+  },
+  btnGood: {
     backgroundColor: '#f0fff4',
     color: '#2f855a',
     border: '1.5px solid #9ae6b4',
-    borderRadius: '14px',
-    fontSize: '0.92rem',
-    fontWeight: '700',
-    cursor: 'pointer',
-    transition: 'all 0.2s ease',
-    textAlign: 'center',
+  },
+  btnEasy: {
+    backgroundColor: '#eff6ff',
+    color: '#1d4ed8',
+    border: '1.5px solid #bfdbfe',
   },
 };

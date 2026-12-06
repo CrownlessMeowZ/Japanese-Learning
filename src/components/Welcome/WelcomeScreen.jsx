@@ -7,7 +7,7 @@ import '../../styles/sakura.css';
  * WelcomeScreen Component - Giao diện Mở Đầu (Hero Onboarding Screen)
  * Thiết kế theo phong cách EdTech hiện đại (Duolingo / Apple Design):
  * - Hero Banner tạo cảm hứng học tập với hiệu ứng Sakura
- * - Nêu bật 3 trụ cột công nghệ: Thuật toán SM-2, AI Voice Kaiwa & Offline 100%
+ * - Nêu bật 3 trụ cột công nghệ: Thuật toán FSRS, AI Voice Kaiwa & Offline 100%
  * - Thống kê 965 từ vựng, 15 bài học sơ cấp
  * - Nút kêu gọi hành động (CTA) nổi bật để người dùng bắt đầu ngay
  */
@@ -27,7 +27,7 @@ export const WelcomeScreen = ({ onStartLearning, onOpenTranslator, onSelectLesso
         </h1>
 
         <p style={styles.heroSubtitle}>
-          Hệ thống học tiếng Nhật thông minh kết hợp <strong>Thuật toán lặp lại ngắt quãng (SM-2)</strong>,
+          Hệ thống học tiếng Nhật thông minh kết hợp <strong>Thuật toán trí nhớ FSRS</strong>,
           <strong> AI luyện nói phản xạ Kaiwa</strong> và công nghệ <strong>PWA Offline 100%</strong> sẵn sàng
           đồng hành cùng bạn mọi lúc, mọi nơi kể cả khi không có internet.
         </p>
@@ -125,9 +125,9 @@ export const WelcomeScreen = ({ onStartLearning, onOpenTranslator, onSelectLesso
         </div>
 
         <div style={styles.statBox}>
-          <div style={styles.statNumber}>SM-2</div>
-          <div style={styles.statLabel}>Thuật toán Spaced Repetition</div>
-          <div style={styles.statDesc}>Tính toán chu kỳ ôn tập chống quên não bộ</div>
+          <div style={styles.statNumber}>FSRS</div>
+          <div style={styles.statLabel}>Cỗ máy trí nhớ FSRS</div>
+          <div style={styles.statDesc}>Mô hình S • D • R giảm 25% số lần ôn thừa</div>
         </div>
 
         <div style={styles.statBox}>
@@ -153,10 +153,10 @@ export const WelcomeScreen = ({ onStartLearning, onOpenTranslator, onSelectLesso
           <div style={{ ...styles.featureIcon, backgroundColor: '#fff0f6', color: '#e91e8c' }}>
             🎴
           </div>
-          <h3 style={styles.featureTitle}>Flashcard 3D & SM-2 SRS</h3>
+          <h3 style={styles.featureTitle}>Flashcard 3D & FSRS SRS</h3>
           <p style={styles.featureDesc}>
-            Lật thẻ ghi nhớ 3D sống động. Thuật toán Spaced Repetition tự động tính toán thời điểm vàng
-            để bạn ôn lại từ vựng đúng lúc sắp quên, giúp chuyển kiến thức vào trí nhớ dài hạn vĩnh viễn.
+            Lật thẻ ghi nhớ 3D với 4 mức đánh giá chuẩn Anki. Thuật toán FSRS tự động ước lượng đường cong quên lãng
+            để nhắc bạn ôn tập đúng lúc sắp quên, giữ tỷ lệ nhớ trên 90%.
           </p>
         </div>
 

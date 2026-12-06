@@ -14,7 +14,7 @@ import '../styles/sakura.css';
  * 1. 📖 Từ Vựng (Flashcard 3D)
  * 2. 📝 Ngữ Pháp (Cấu trúc & ví dụ)
  * 3. 🗣️ Giao Tiếp (Luyện phát âm AI)
- * 4. 🎯 Quiz (Thuật toán SM-2)
+ * 4. 🎯 Quiz (Thuật toán FSRS)
  */
 export const LessonModal = ({
   lessonId,
@@ -194,13 +194,13 @@ export const LessonModal = ({
               <div style={styles.skillHeaderRow}>
                 <span style={styles.skillTitle}>Trắc Nghiệm (Quiz)</span>
                 <span className="skill-badge" style={{ backgroundColor: '#fff1f2', color: '#e11d48' }}>
-                  SM-2 SRS
+                  FSRS SRS
                 </span>
               </div>
               <p style={styles.skillDesc}>
                 {isQuizDisabled
                   ? '⚠️ Cần tối thiểu 4 từ vựng để tạo bài trắc nghiệm'
-                  : 'Ôn tập thông minh theo thuật toán Spaced Repetition'}
+                  : 'Ôn tập thông minh theo mô hình trí nhớ FSRS'}
               </p>
             </div>
             <span className="skill-arrow">➔</span>

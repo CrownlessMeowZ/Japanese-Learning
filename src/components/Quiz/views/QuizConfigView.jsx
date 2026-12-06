@@ -36,7 +36,7 @@ export const QuizConfigView = ({
       {/* Header Badge */}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>
         <div style={quizStyles.idleBadge}>
-          🧠 Spaced Repetition (SM-2)
+          🧠 Trí Nhớ Não Bộ (FSRS)
         </div>
         <span style={{ fontSize: '0.85rem', color: '#718096', fontWeight: '600' }}>
           Tổng kho: {activePool.length} từ vựng
@@ -209,7 +209,7 @@ export const QuizConfigView = ({
         </div>
       </div>
 
-      {/* 3. TÙY CHỌN SỐ LƯỢNG CÂU & BỘ LỌC ĐẾN HẠN SM-2 */}
+      {/* 3. TÙY CHỌN SỐ LƯỢNG CÂU & BỘ LỌC ĐẾN HẠN FSRS */}
       <div style={quizStyles.sectionBox}>
         <div style={quizStyles.sectionHeader}>
           <span>⚡ Số lượng câu hỏi:</span>
@@ -244,16 +244,16 @@ export const QuizConfigView = ({
         </div>
       </div>
 
-      {/* Thống kê SM-2 & Nút Bắt Đầu */}
+      {/* Thống kê FSRS & Nút Bắt Đầu */}
       <div style={quizStyles.dueSummaryBox}>
         <div>
           <div style={{ fontSize: '0.9rem', color: '#2d3748', fontWeight: '700' }}>
             {dueQuestions.length > 0
-              ? `⚡ Có ${dueQuestions.length} từ đến hạn ôn tập SM-2 trong ${scopeLabel}`
+              ? `⚡ Có ${dueQuestions.length} từ đến hạn ôn tập FSRS trong ${scopeLabel}`
               : `🎉 Tất cả từ vựng trong ${scopeLabel} đã được ôn tập tốt hôm nay!`}
           </div>
           <div style={{ fontSize: '0.82rem', color: '#718096', marginTop: '2px' }}>
-            Thuật toán SM-2 sẽ tăng dần khoảng cách ngày ôn tập khi bạn trả lời chính xác.
+            Thuật toán FSRS tự động điều chỉnh chu kỳ theo Stability (S), Difficulty (D) & Retrievability (R).
           </div>
         </div>
       </div>
