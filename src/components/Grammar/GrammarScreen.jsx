@@ -12,20 +12,20 @@ import {
  * GrammarScreen Component
  * Màn hình danh sách ngữ pháp cuộn dọc (Scrollable), có nút Back và thống kê số điểm ngữ pháp
  */
-export const GrammarScreen = ({ lessonId, grammarList = [], onBack }) => {
+export const GrammarScreen = ({ lessonId, onBack }) => {
   const { stopAudio } = useAudioPlayer();
   const { totalLessons } = getCurriculumMetaSync();
 
   const { data: fetchedGrammar } = useAsyncService(
-    () => (grammarList && grammarList.length > 0 ? Promise.resolve(grammarList) : getLessonGrammar(lessonId)),
-    [lessonId, grammarList],
-    () => (grammarList && grammarList.length > 0 ? grammarList : getLessonGrammarSync(lessonId))
+    () => getLessonGrammar(lessonId),
+    [lessonId],
+    () => getLessonGrammarSync(lessonId)
   );
 
-  const resolvedGrammarList = useMemo(() => {
-    if (grammarList && grammarList.length > 0) return grammarList;
-    return Array.isArray(fetchedGrammar) ? fetchedGrammar : [];
-  }, [grammarList, fetchedGrammar]);
+  const resolvedGrammarList = useMemo(
+    () => (Array.isArray(fetchedGrammar) ? fetchedGrammar : []),
+    [fetchedGrammar]
+  );
 
   // Dọn dẹp âm thanh khi rời khỏi màn hình Ngữ pháp
   useEffect(() => {

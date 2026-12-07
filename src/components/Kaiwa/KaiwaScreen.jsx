@@ -8,7 +8,7 @@ import { getLessonKaiwa, getLessonKaiwaSync } from '../../services/contentServic
  * KaiwaScreen Component
  * Màn hình danh sách hội thoại & luyện nói (Speech Recognition) theo bài học
  */
-export const KaiwaScreen = ({ lessonId, kaiwaList = [], onBack }) => {
+export const KaiwaScreen = ({ lessonId, onBack }) => {
   const { stopAudio } = useAudioPlayer();
   const [selectedCategory, setSelectedCategory] = useState('all');
   const [searchQuery, setSearchQuery] = useState('');
@@ -31,16 +31,16 @@ export const KaiwaScreen = ({ lessonId, kaiwaList = [], onBack }) => {
   }, [stopAudio]);
 
   const { data: fetchedKaiwa } = useAsyncService(
-    () => (kaiwaList && kaiwaList.length > 0 ? Promise.resolve(kaiwaList) : getLessonKaiwa(lessonId)),
-    [lessonId, kaiwaList],
-    () => (kaiwaList && kaiwaList.length > 0 ? kaiwaList : getLessonKaiwaSync(lessonId))
+    () => getLessonKaiwa(lessonId),
+    [lessonId],
+    () => getLessonKaiwaSync(lessonId)
   );
 
-  // Dữ liệu hiển thị (kết hợp data truyền vào hoặc tải qua Content Service theo lessonId)
-  const items = useMemo(() => {
-    if (kaiwaList && kaiwaList.length > 0) return kaiwaList;
-    return Array.isArray(fetchedKaiwa) ? fetchedKaiwa : [];
-  }, [kaiwaList, fetchedKaiwa]);
+  // Dữ liệu hiển thị (tải qua Content Service theo lessonId)
+  const items = useMemo(
+    () => (Array.isArray(fetchedKaiwa) ? fetchedKaiwa : []),
+    [fetchedKaiwa]
+  );
 
   // Categories filter
   const categories = useMemo(() => {
@@ -83,7 +83,7 @@ export const KaiwaScreen = ({ lessonId, kaiwaList = [], onBack }) => {
           🗣️ Giao Tiếp & Luyện Giọng Nói - Bài {lessonId}
         </h1>
         <p style={styles.subTitle}>
-          Lắng nghe phát âm chuẩn bằng loa 🔊 và bấm mic 🎤 để đọc thử, hệ thống AI sẽ phân tích tỷ lệ chính xác tức thì.
+          Lắng nghe phát âm chuẩn bằng loa 🔊 và bấm mic 🎤 để đọc thử, hệ thống sẽ so khớp phát âm và tính tỷ lệ chính xác tức thì.
         </p>
       </div>
  
@@ -109,7 +109,7 @@ export const KaiwaScreen = ({ lessonId, kaiwaList = [], onBack }) => {
               Phát hiện bạn đang sử dụng Brave Browser:
             </div>
             <span>
-              Trình duyệt Brave có chính sách bảo mật chặn hoàn toàn dịch vụ giọng nói Google Speech API trên toàn hệ thống. Để sử dụng Micro 🎤 và chấm điểm phát âm AI, vui lòng mở trang web này trên <strong>Google Chrome</strong> hoặc <strong>Microsoft Edge</strong>.
+              Trình duyệt Brave có chính sách bảo mật chặn hoàn toàn dịch vụ giọng nói Google Speech API trên toàn hệ thống. Để sử dụng Micro 🎤 và chấm điểm phát âm, vui lòng mở trang web này trên <strong>Google Chrome</strong> hoặc <strong>Microsoft Edge</strong>.
             </span>
           </div>
         </div>

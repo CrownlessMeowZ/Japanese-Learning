@@ -23,7 +23,7 @@ import '../../styles/quiz.css';
  * 3. QuizDictationView: Chế độ luyện gõ phím WanaKana & Nghe chép chính tả (Dictation)
  * 4. QuizResultView: Tổng kết kết quả & Cứu hộ từ sai (Targeted Retry)
  */
-export const QuizScreen = ({ lessonId = 1, rawQuestions = [], onBack }) => {
+export const QuizScreen = ({ lessonId = 1, onBack }) => {
   const {
     status,
     currentIndex,
@@ -75,15 +75,9 @@ export const QuizScreen = ({ lessonId = 1, rawQuestions = [], onBack }) => {
   const { totalLessons } = getCurriculumMetaSync();
 
   const { data: scopeWords } = useAsyncService(
-    () =>
-      selectedScope === 'current' && Array.isArray(rawQuestions) && rawQuestions.length > 0
-        ? Promise.resolve(rawQuestions)
-        : getVocabularyByScope(selectedScope, lessonId),
-    [selectedScope, lessonId, rawQuestions],
-    () =>
-      selectedScope === 'current' && Array.isArray(rawQuestions) && rawQuestions.length > 0
-        ? rawQuestions
-        : getVocabularyByScopeSync(selectedScope, lessonId)
+    () => getVocabularyByScope(selectedScope, lessonId),
+    [selectedScope, lessonId],
+    () => getVocabularyByScopeSync(selectedScope, lessonId)
   );
 
   // --- TẬP TỪ VỰNG THEO PHẠM VI (ACTIVE POOL) ---
