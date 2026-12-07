@@ -23,5 +23,11 @@ dist-ssr
 *.sln
 *.sw?
 
+# Environment variables & secrets (keep only the example template)
+.env
+.env.*
+!.env.example
+!.env.template
+
 # Graphify local knowledge graph
 graphify-out/
