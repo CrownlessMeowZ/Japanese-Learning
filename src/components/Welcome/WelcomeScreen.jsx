@@ -28,7 +28,7 @@ export const WelcomeScreen = ({ onStartLearning, onOpenTranslator, onSelectLesso
 
         <p style={styles.heroSubtitle}>
           Hệ thống học tiếng Nhật thông minh kết hợp <strong>Thuật toán trí nhớ FSRS</strong>,
-          <strong> AI luyện nói phản xạ Kaiwa</strong> và công nghệ <strong>PWA Offline 100%</strong> sẵn sàng
+          <strong>Luyện nói phản xạ Kaiwa</strong> và công nghệ <strong>PWA Offline 100%</strong> sẵn sàng
           đồng hành cùng bạn mọi lúc, mọi nơi kể cả khi không có internet.
         </p>
 
@@ -47,7 +47,7 @@ export const WelcomeScreen = ({ onStartLearning, onOpenTranslator, onSelectLesso
             style={styles.secondaryCtaBtn}
             onClick={onOpenTranslator}
           >
-            <span>🔍 Tra Cứu Từ Điển & Dịch AI</span>
+            <span>🔍 Tra Cứu Từ Điển & Dịch Thuật</span>
           </button>
         </div>
 
@@ -165,7 +165,7 @@ export const WelcomeScreen = ({ onStartLearning, onOpenTranslator, onSelectLesso
           <div style={{ ...styles.featureIcon, backgroundColor: '#f0fdf4', color: '#15803d' }}>
             🗣️
           </div>
-          <h3 style={styles.featureTitle}>Giao Tiếp Kaiwa & AI Voice</h3>
+          <h3 style={styles.featureTitle}>Giao Tiếp Kaiwa & Luyện Phát Âm</h3>
           <p style={styles.featureDesc}>
             Luyện nói các tình huống thực tế trong đời sống Nhật Bản. Tích hợp công nghệ Text-to-Speech
             giọng đọc chuẩn bản xứ và nhận diện giọng nói chấm điểm độ chuẩn xác tức thì.
@@ -177,7 +177,7 @@ export const WelcomeScreen = ({ onStartLearning, onOpenTranslator, onSelectLesso
           <div style={{ ...styles.featureIcon, backgroundColor: '#f0f9ff', color: '#0284c7' }}>
             🔍
           </div>
-          <h3 style={styles.featureTitle}>Từ Điển Google AI & Romaji</h3>
+          <h3 style={styles.featureTitle}>Từ Điển, Dịch Thuật & Romaji</h3>
           <p style={styles.featureDesc}>
             Dịch thuật song ngữ thông minh, tự động hiểu chữ Romaji (như <em>"watashi"</em> ➔ <em>"Tôi"</em>),
             hiển thị cách đọc (Phonetic) chi tiết và tra cứu offline {TOTAL_VOCABULARY} từ vựng khi không có mạng.
@@ -235,7 +235,7 @@ export const WelcomeScreen = ({ onStartLearning, onOpenTranslator, onSelectLesso
       <footer style={styles.footer}>
         <div>🌸 <strong>Nihongo Master</strong> • Ứng dụng học tiếng Nhật hiện đại</div>
         <div style={{ fontSize: '0.8rem', color: '#a0aec0', marginTop: '6px' }}>
-          Phát triển bởi đội ngũ DeepMind AI Engineering • Hoạt động Online & Offline PWA 2026
+          Hoạt động Online & Offline (PWA)
         </div>
       </footer>
     </div>

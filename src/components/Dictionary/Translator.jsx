@@ -649,7 +649,7 @@ export const Translator = ({ onBack }) => {
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
             <h1 style={styles.pageTitle}>🔍 Từ Điển & Dịch Thuật Thông Minh</h1>
             <span style={styles.badgeOnlineOffline}>
-              {isOnline ? '🌐 Online + Google AI' : '📴 Offline Mode'}
+              {isOnline ? '🌐 Online' : '📴 Offline Mode'}
             </span>
           </div>
           <span style={styles.pageSubTitle}>

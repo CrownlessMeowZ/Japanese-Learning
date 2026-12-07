@@ -159,7 +159,7 @@ export function calculateCompetencyRadar(
     { key: 'kanji', label: 'Hán Tự N5', score: kanjiScore, advice: 'Chữ Hán là chìa khóa đọc hiểu tiếng Nhật. Hãy ghé phòng Luyện Viết Canvas để tập viết theo từng nét vẽ!' },
     { key: 'kana', label: 'Bảng Chữ Cái', score: kanaScore, advice: 'Hãy dành 5 phút vào Bảng Chữ Cái làm Quiz tốc độ để phản xạ mặt chữ trở nên nhanh như chớp!' },
     { key: 'grammar', label: 'Ngữ Pháp', score: grammarScore, advice: `Các mẫu câu ngữ pháp giúp bạn nói câu dài trôi chảy. Hãy xem và đánh dấu mẫu câu trong ${TOTAL_LESSONS} bài học nhé!` },
-    { key: 'speaking', label: 'Nghe & Nói', score: speakingScore, advice: 'Đừng ngại bật Micro trong phòng Luyện Nói Kaiwa để AI lắng nghe và chấm điểm phát âm cho bạn nhé!' },
+    { key: 'speaking', label: 'Nghe & Nói', score: speakingScore, advice: 'Hãy bật Micro trong phòng Luyện Nói Kaiwa để hệ thống chấm điểm phát âm cho bạn nhé.' },
   ];
 
   // Sắp xếp tăng dần theo điểm
