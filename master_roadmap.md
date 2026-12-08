@@ -12,13 +12,13 @@ flowchart TD
     Baseline["✅ NỀN TẢNG HIỆN TẠI (Đã hoàn thành P0.1 ➔ P1.2 & Hotfix P0)<br/>15 bài Dekiru Nihongo N5 (965 từ, 65 ngữ pháp, 60 Kaiwa, 60 Kanji, 237 Kana)<br/>BrowserRouter • Async Services • FSRS-4.5 • Zustand v3 • Canonical IDs • Sync Queue • PWA Offline"]
 
     subgraph Milestone_Next["🚀 CÁC GIAI ĐOẠN SẮP TRIỂN KHAI (P1.3 ➔ P3.2)"]
-        P13["P1.3 (High - Đang hoàn tất): Vệ sinh Git, Bảo mật Path & Đồng bộ Tài liệu<br/>• Gỡ .pyc, bổ sung .gitignore (Python/Windows/cache), dọn 14 script lộ path cá nhân<br/>• Tạo LICENSE (MIT), commit AGENTS.md & đồng bộ số liệu README.md"]
-        P14["P1.4 (High): Nâng cấp UI/UX chuẩn Unslop, Vector Icons, Brand & Accessibility<br/>• Đổi Favicon Sakura + PNG PWA + regex vercel.json, thay ~120 Emoji sang line-icon đồng nhất<br/>• Vá badge FSRS thẻ Quên (S:0d) + Popover info, thu gọn Header/Mobile, A11y & phím tắt Flashcard"]
-        P15["P1.5 (Medium-High): Tối ưu Bundle/Re-render, Tách God Files, Gia cố PWA & Dọn Dead Code<br/>• Dynamic import dữ liệu khỏi main bundle (426 kB), chuyển atomic hooks, gộp set() store<br/>• SW bỏ cache /api/ & bỏ auto-reload cưỡng bức, tách progressStore/sakura.css/Translator, xóa SM-2"]
-        P21["P2.1 (High): Backend Fullstack Java Core & Spring Boot 3<br/>• Java Core Engine, Spring Security 6 JWT, PostgreSQL/MySQL, Caching Redis<br/>• API /api/v1/progress/sync, Cronjob 00:00, nối dây apiClient + flushPendingSync & gỡ *Sync()"]
-        P22["P2.2 (Medium): Đấu Trường Trí Tuệ Kotoba Wordle (言葉ワードル)<br/>• Đoán từ 2-6 ô theo ngày, Bàn phím lai IME + Popover biến âm, AI Hint bảo mật<br/>• Kết nối Backend + Cronjob 00:00 + Redis Sorted Sets từ P2.1 & hệ Design Tokens Dark/Light Mode"]
+        P13["P1.3 (Critical/High - Đang triển khai): Hotfix Bảo mật/Logic P0, Vệ sinh Git & Đồng bộ Tài liệu<br/>• P0 Bảo mật: CSP/HSTS/COOP (vercel.json), npm audit fix, chặn Prototype Hijacking/DoS Backup & Safe Storage<br/>• P0 Logic biên: FSRS snapshot/addDaysToDate, Typing to_vi/to_ja & IME toHiragana, Translator VI→JA/MyMemory<br/>• P1 Repo & Docs: Gỡ .pyc, .gitignore, dọn 14 script, tạo LICENSE (MIT) & đồng bộ README.md/AGENTS.md"]
+        P14["P1.4 (High): Design System (DESIGN.md + Tokens), Nâng cấp UI/UX Unslop & Accessibility<br/>• P1.4a (Làm trước): Lập DESIGN.md + tokens.css (Light Washi/Dark Sumi, #be185d AA), kéo từ P2.2<br/>• Brand/Icons/JP: Favicon Sakura + PNG PWA, lucide-react, xử lý 129 !important, 17 lang=ja & 5 font Kanji<br/>• UX/Craft/A11y: Vá badge FSRS + Popover, gọt Splash 4.5s/Welcome 6 nút/copy slop/SMIL Bonsai, Header/Mobile & A11y"]
+        P15["P1.5 (Medium-High): Vitest Unit Tests, Tối ưu Bundle/Re-render, Gia cố SW/Sync & Tách God Files<br/>• Bộ Unit Test tự động Vitest (Tier 1–3), tách dữ liệu khỏi main bundle (426 kB), atomic hooks & gộp set()<br/>• Gia cố sw.js (chống cache HTML 200, /api/, waitUntil), FuriganaText ReDoS, Speech/Audio, syncService Fail-Closed<br/>• Tách God Files (progressStore, sakura.css 82 !important, Translator...), vá edge-case P2 & xóa SM-2"]
+        P21["P2.1 (High): Backend Fullstack Java Core & Spring Boot 3<br/>• Java Core Engine, Spring Security 6 (HttpOnly Refresh Cookie + RAM Access JWT), PostgreSQL/MySQL, Redis<br/>• API /api/v1/progress/sync (FSRS-4.5), proxy Dịch/AI an toàn, Cronjob 00:00, nối apiClient + gỡ *Sync()"]
+        P22["P2.2 (Medium): Đấu Trường Trí Tuệ Kotoba Wordle (言葉ワードル)<br/>• Đoán từ 2-6 ô theo ngày, Bàn phím lai IME + Popover biến âm, AI Hint bảo mật qua Backend P2.1<br/>• Kết nối Cronjob 00:00 + Redis Sorted Sets (P2.1) & bật toggle Dark/Light Mode từ tokens.css (P1.4a)"]
         P23["P2.3 (Medium): Mở rộng Giáo trình JLPT N4 (Bài 16–30)<br/>• Bổ sung 15 bài học tiếp theo (~1.000 từ vựng N4, 60 ngữ pháp phức hợp)"]
-        P31["P3.1 (Normal): Phòng Hội Thoại Nhập Vai Tình Huống Gemini AI<br/>• Nhập vai quán ăn, ga tàu, konbini, ryokan; nhận xét tự nhiên & phát âm Tokyo"]
+        P31["P3.1 (Normal): Phòng Hội Thoại Nhập Vai Tình Huống Gemini AI<br/>• Nhập vai quán ăn, ga tàu, konbini, ryokan qua Spring Boot Backend Proxy (P2.1, không lộ API Key ở client)"]
         P32["P3.2 (Low / R&D): Trực Quan Hóa Cao Độ Ngữ Điệu (Pitch Accent F0 Visualizer)<br/>• Trích xuất tần số cơ bản F0 qua Web Audio API AnalyserNode"]
     end
 
@@ -36,49 +36,70 @@ flowchart TD
 
 ## 📌 CHI TIẾT 8 GIAI ĐOẠN SẮP TRIỂN KHAI (P1.3 ➔ P3.2)
 
-### 🧹 P1.3 (High - Đang hoàn tất): Vệ Sinh Git, Bảo Mật Path & Đồng Bộ Tài Liệu
-* **Mục tiêu:** Dọn dẹp triệt để vệ sinh Git/bảo mật đường dẫn cá nhân và đồng bộ chính xác tài liệu kho mã nguồn trước khi bước sang nâng cấp UI/UX (`P1.4`).
-* **Các hạng mục cần hoàn tất:**
-  - **Vệ sinh Git & Bảo mật đường dẫn cá nhân:** Gỡ file nhị phân `scripts/__pycache__/export_grammar.cpython-311.pyc` khỏi Git (`git rm --cached`), bổ sung rule chặn Python (`__pycache__/`, `*.py[cod]`, `.venv/`), Windows (`Thumbs.db`, `Desktop.ini`) và deploy/test cache (`.vercel/`, `coverage/`, `*.tsbuildinfo`) vào `.gitignore`; dọn dẹp 14/15 script one-off trong `scripts/*.py` đang hardcode đường dẫn máy cá nhân (`C:\Users\...`, `D:\VS Code\...`).
-  - **Hoàn thiện hồ sơ Repo & Đồng bộ `README.md`:** Tạo file `LICENSE` (MIT) sửa lỗi 404 từ badge License; commit `AGENTS.md`; cập nhật lại `README.md` khớp thực tế code (Kana thực tế `107 Hiragana + 130 Katakana = 237 âm` & đối chiếu `total: 92` ở `statsUtils.js`, từ điển offline `965 từ vựng + 200 mục offlineDictionary.js`, cây thư mục đầy đủ, danh sách routes thiếu `/` và `/match/:lessonId`, vị trí `<BrowserRouter>` tại `src/main.jsx`, mô tả `apiClient.js` và hướng dẫn ETL).
+### 🛡️ P1.3 (Critical / High - Đang triển khai): Hotfix Bảo Mật & Logic Biên P0, Vệ Sinh Git & Đồng Bộ Tài Liệu
+* **Mục tiêu:** Khóa triệt để các lỗ hổng bảo mật & lỗi nghiệp vụ mức `P0` đã kiểm chứng, hoàn tất vệ sinh Git/đường dẫn cá nhân và đồng bộ chính xác tài liệu kho mã nguồn trước khi chuyển sang `P1.4a` (`DESIGN.md` & Tokens).
+* **Nhóm P0 — Bảo mật, Supply Chain & An toàn Dữ liệu (ưu tiên triển khai trước):**
+  - **Security Headers & Supply Chain:** Bổ sung `Content-Security-Policy` (CSP), `Strict-Transport-Security` (HSTS) và `Cross-Origin-Opener-Policy` (COOP) vào `vercel.json`; chạy `npm audit fix` xử lý 2 CVE mức `HIGH` (`vite`, `source-map-js`).
+  - **Chặn Prototype Hijacking & Backup/Storage DoS:** Chặn khóa cấm (`__proto__`, `constructor`, `prototype`) trong `progressStore.js` (`healMistakeVault`, `sanitizeSakuraHighscores`, `migrateStateToCanonicalIds`) và `canonicalIds.js` (`Object.hasOwn` / `Object.create(null)`). Trong `BackupRestoreModal.jsx` & `progressStore.js` / `settingsStore.js`: giới hạn dung lượng file upload (`<= 2 MB`), giới hạn số lượng key mỗi map, whitelist từng trường thay vì spread `...entry`, kiểm tra ngày lịch hợp lệ (`isValidCalendarDate`), clamp trần số học (`interval`, `reps`, `wrongCount`, `activity`, `correctAnswers <= totalPracticed`), bọc `try/catch` xử lý `QuotaExceededError`/`SecurityError` không báo thành công giả, đồng bộ trạng thái `sakura_match_highscores` khi khôi phục backup cũ, giữ nguyên streak khi lệch múi giờ lùi 1 ngày (`diffDays === -1`) và trì hoãn `URL.revokeObjectURL`.
+* **Nhóm P0 — Vá Lỗi Logic Biên Cốt Lõi (FSRS, Typing/IME & Translator):**
+  - **FSRS & Date Safety (`fsrsAlgo.js`, `srsAlgo.js`):** Sửa `getCardMemorySnapshot` bảo toàn `retrievability` đã nội suy cho thẻ SM-2 quá hạn thiếu `lastReviewedAt`; chặn `addDaysToDate` sinh `"NaN-NaN-NaN"` hoặc rollover ngày sai (`2026-02-31`); chuẩn hóa ngày trong `isCardDue` tránh ISO timestamp/chuỗi hỏng làm thẻ mất khỏi hàng ôn.
+  - **Typing Validator & Japanese IME (`typingValidator.js`, `romajiConverter.js`, `QuizTypingInput.jsx`):** Sửa `matchesVietnameseMeaning` chặn câu phủ định ngược nghĩa (`"không khỏe mạnh"`) ăn điểm + bỏ dấu câu thừa (`"tôi."`); siết fuzzy Levenshtein `to_ja` tránh chấm đúng nhầm từ khác nghĩa/chia thể (`はじめました` ≠ `はじめまして`, `おとうさん` ≠ `おとうとさん`); loại entry sai trường âm khỏi `COMMON_KATAKANA_MAP`, hỗ trợ macron (`tēburu`/`sētā`), chữ số full-width (`NFKC`), tách biến thể `/` và chặn input chỉ dấu câu; sửa `QuizTypingInput.jsx` dùng `wanakana.toHiragana` (tránh Caps Lock ra Katakana, xử lý `tch` & giữ vị trí con trỏ).
+  - **Translator (`Translator.jsx`, `TranslatorInput.jsx`):** Sửa lỗi `wanakana.isRomaji()` cướp chiều dịch `VI ➔ JA` khi gõ tiếng Việt không dấu (`"xin chao"`); kiểm tra `mmData.responseStatus === 200` của MyMemory tránh hiển thị thông báo hết quota làm bản dịch; sửa thứ tự unescape HTML entity (`&amp;` sau cùng); bỏ ghi đè `setIsOfflineResult(false)` xóa cờ offline sau Transliteration Guard; thêm giới hạn `maxLength` trên ô nhập.
+* **Nhóm P1 — Vệ sinh Git, Bảo mật Đường dẫn & Đồng bộ Tài liệu:**
+  - **Vệ sinh Git & Path:** Gỡ file nhị phân `scripts/__pycache__/export_grammar.cpython-311.pyc` khỏi Git (`git rm --cached`), bổ sung rule chặn Python (`__pycache__/`, `*.py[cod]`, `.venv/`), Windows (`Thumbs.db`, `Desktop.ini`) và deploy/test cache (`.vercel/`, `coverage/`, `*.tsbuildinfo`) vào `.gitignore`; dọn dẹp 14/15 script one-off trong `scripts/*.py` đang hardcode đường dẫn máy cá nhân (`C:\Users\...`, `D:\VS Code\...`).
+  - **Hoàn thiện hồ sơ Repo & Đồng bộ `README.md` / `AGENTS.md`:** Tạo file `LICENSE` (MIT) sửa lỗi 404 từ badge License *(ghi chú: `AGENTS.md` đã được commit từ `8f01b85`)*. Cập nhật `README.md` khớp thực tế code: số lượng Kana (`107 Hiragana + 130 Katakana = 237 âm` & đối chiếu `total: 92` ở `statsUtils.js`), từ điển offline (`965 từ vựng + 200 mục offlineDictionary.js`, chưa lập chỉ mục 60 Hán tự), cây thư mục đầy đủ, routes thiếu `/` và `/match/:lessonId`, `<BrowserRouter>` tại `src/main.jsx`, `LessonModal` (**5 kỹ năng**), mô tả đúng `apiClient.js`/`dictionaryService.js`, bỏ mô tả sai nền tối *Sumi* / `favicon.svg` / `translate3d` / nhãn "AI" phóng đại, bổ sung `P1.3–P1.5` vào bảng Roadmap và hướng dẫn ETL. Cập nhật `AGENTS.md` phản ánh đúng hiện trạng inline styles, phạm vi `useAsyncService` và quy ước `DESIGN.md`.
 
 ---
 
-### 🎨 P1.4 (High): Nâng Cấp UI/UX Chuẩn `unslop`, Vector Icons, Brand & Accessibility
-* **Mục tiêu:** Loại bỏ hoàn toàn cảm giác "vibecoded / mùi AI" trên lớp Chrome, chuẩn hóa nhận diện thương hiệu Sakura, xử lý dứt điểm các điểm UX dễ gây hiểu nhầm và nâng chuẩn Accessibility (A11y) cho Portfolio trình diễn Nhà tuyển dụng.
+### 🎨 P1.4 (High): Design System (`DESIGN.md` + Tokens), Nâng Cấp UI/UX Chuẩn `unslop`, Vector Icons & Accessibility
+* **Mục tiêu:** Chốt nguồn sự thật thiết kế (`DESIGN.md` + CSS Custom Properties) trước khi chạm giao diện để loại bỏ rework 3 lần, xóa cảm giác "vibecoded / mùi AI" trên lớp Chrome, chuẩn hóa nhận diện thương hiệu Sakura và nâng chuẩn Accessibility (A11y) cho Portfolio trình diễn Nhà tuyển dụng.
 * **Các hạng mục triển khai:**
+  - **`P1.4a` (Bắt buộc trước khi sửa màn hình) — Khởi tạo `DESIGN.md` & `src/styles/tokens.css` (kéo từ `P2.2`):**
+    + Viết `DESIGN.md` ở gốc dự án theo chuẩn `design-spec` (YAML front-matter `colors`, `typography`, `spacing`, `rounded`, `components` + 8 mục chuẩn) và hướng `unslop` **Washi & Sumi**.
+    + Tạo `src/styles/tokens.css` khai báo `:root` (Light *Washi*) và `[data-theme="dark"]` (Dark *Sumi*) sẵn sàng cho `P2.2`; **hạ màu thương hiệu chính `#e91e8c` (4.18:1 — fail WCAG AA) sang `#be185d` (`5.84:1` trên nền Washi `#fdfbf7`)**; dọn 4/6 biến CSS chết trong `src/App.css` và chuẩn hóa dần 1.275 hex inline sang `var(--*)`.
   - **Brand & PWA Icons:** Thay `public/favicon.svg` (đang là tia sét tím mặc định của Vite) bằng **1 SVG Hoa Sakura 5 cánh phẳng tối giản** (dùng chung cho Logo Header); bổ sung bộ icon PNG chuẩn cài đặt PWA (`192x192`, `512x512`, `apple-touch-icon`), cập nhật `public/manifest.json` và **cập nhật regex loại trừ trong `vercel.json`** để Vercel không rewrite ảnh PNG về `/index.html`.
   - **Hệ thống Vector Icon đồng nhất:** Thay ~120 Emoji hệ điều hành (`🌸`, `📚`, `🔤`, `🈸`, `🔍`, `📊`, `💾`, `✨`, `🚀`, `🧠`, `🔥`...) sang 1 bộ line-icon đồng nhất (`lucide-react`, `16–18px`, `strokeWidth 1.75` theo `currentColor`) kết hợp glyph chữ Nhật `Noto Sans JP` (`あ` cho Bảng chữ cái, `漢` cho Hán tự); lược bỏ ~30–40% icon trang trí thừa.
   - **Làm rõ ngữ nghĩa FSRS & Floating Popover `[ ⓘ ]`:**
     + Vá lỗi hiển thị trên `Flashcard.jsx` (thẻ mới bấm *Quên* có `stability = 0.41` bị làm tròn thành `Nhớ 100% • S:0d`) và `VocabScreen.jsx` (thẻ vừa bấm *Quên* hiện chip xanh `✓ Đã thuộc • 100%` do `interval = 1` nên `isDueReview = false`) ➔ đổi sang nhãn tự giải thích (`Học lại • <1 ngày ⓘ` / `Nhớ 49% • 6 ngày ⓘ`).
     + Rút gọn `categoryBadge` dài (`1.1 私の名前…` ➔ `Mục 1.1 ⓘ`), gắn nút `ⓘ` mở Floating Popover không tràn viền trên cả Mobile & Desktop, hiển thị rõ phạm vi từ ở Quiz và khóa `white-space: nowrap` cho cụm `Nhớ TB XX%` ở `StatsScreen.jsx`.
-  - **Bố cục Chrome & Responsive Mobile:**
+  - **Bố cục Chrome, Craft Các Màn Hình & Responsive Mobile:**
     + Thu gọn Sticky Header `App.jsx` (hiện nhồi 11–12 nút gây gãy 2–3 dòng trên laptop và 4–5 dòng trên mobile) bằng cách gom nhóm nút phụ + menu mobile; loại bỏ điều hướng lặp 3 lần ở banner `Dashboard.jsx`.
-    + Sửa lỗi layout các màn hình: lưới đáp án 1 cột trên mobile + tách nút loa không đè chữ ở `QuizChoiceView.jsx`, thêm `flexWrap` cho thanh chọn bộ gõ ở `QuizTypingInput.jsx`, chuyển `KanaMatrixView.jsx` sang lưới **5 cột cố định** chuẩn Ngũ thập âm `a-i-u-e-o`, tối ưu bàn cờ 20 thẻ trên mobile ở `SakuraMatchScreen.jsx`, cân bằng 4 thẻ Hero ở `StatsScreen.jsx` (`901–1060px`) và bỏ thanh tiến độ 5 màu cầu vồng.
-  - **Typography, Contrast, Motion & A11y:**
-    + Thêm `font-variant-numeric: tabular-nums` cho toàn bộ đồng hồ, điểm số, bộ đếm; nâng độ tương phản chữ phụ (`#a0aec0`, `#94a3b8`, `#888`) đạt chuẩn WCAG AA (`>= 4.5:1`); giảm lạm dụng `fontWeight: 800–900`, nhãn in hoa giãn chữ và `italic`.
-    + Thêm `@media (prefers-reduced-motion: reduce)`, tắt 13 cánh hoa rơi khi đang thi Quiz / Sakura Match / luyện viết Kanji, bỏ `transition: all` và animation lặp vô tận không cần thiết (`streakPulse`, sóng âm animate `height`).
-    + Gắn phím tắt bàn phím trên Flashcard (`Space`/`Enter` lật thẻ, `1–4` chấm FSRS, `←/→` chuyển thẻ, `R` phát âm); sửa 11 nhóm `<div onClick>` thiếu `role="button"`/`tabIndex`/`onKeyDown`; bổ sung `:focus-visible`, focus trap & khóa cuộn nền cho toàn bộ 6 Modal; thay 4 lệnh `window.alert()` bằng thông báo toast.
+    + Tinh gọn/gỡ màn hình chờ giả `SplashScreen.jsx` 4,5 giây (tránh khóa thao tác & chồng 25 cánh hoa); tái cấu trúc Hero `WelcomeScreen.jsx` (từ 6 nút còn 1 CTA chính + 1 phụ + product preview thực); dọn 27+ dấu `!`, hype copy, từ lóng (`"Cày Cuốc"`), copy sai sự thật trên UI (`"Minna no Nihongo"` ở `Dashboard.jsx`, `"104 âm"` ở `KanaScreen.jsx`, `"965 từ"` ở `Translator.jsx`, nhãn `"lời khuyên AI"` ở `StatsScreen.jsx`).
+    + Sửa lỗi layout & biểu đồ: lưới đáp án 1 cột trên mobile + tách nút loa không đè chữ ở `QuizChoiceView.jsx`, thêm `flexWrap` cho thanh chọn bộ gõ ở `QuizTypingInput.jsx`, chuyển `KanaMatrixView.jsx` sang lưới **5 cột cố định** chuẩn Ngũ thập âm `a-i-u-e-o`, tối ưu bàn cờ 20 thẻ trên mobile ở `SakuraMatchScreen.jsx`, cân bằng 4 thẻ Hero ở `StatsScreen.jsx` (`901–1060px`), bỏ thanh tiến độ 5 màu cầu vồng, bỏ bóng đổ kép & emoji trong SVG `StatsRadarChart.jsx` và nâng cỡ chữ nhãn `StatsHeatmap.jsx` lên `>= 11px`.
+  - **Typography, Chuẩn Tiếng Nhật, Motion & A11y:**
+    + Bỏ tải dư weight `800/900` ở `index.html`, thêm `font-variant-numeric: tabular-nums` cho đồng hồ/điểm số/bộ đếm, nâng độ tương phản chữ phụ (`#a0aec0`, `#94a3b8`, `#888`) đạt chuẩn WCAG AA (`>= 4.5:1`), giảm lạm dụng `fontWeight: 800–900`, nhãn in hoa giãn chữ và `italic`.
+    + Sửa **5 khai báo `fontFamily` Kanji** thiếu `Noto Sans JP` hoặc fallback nhầm `, serif` (`KanjiCanvasPad`, `KanjiStrokeAnimator`, `KanjiGrid`, `KanjiDetailModal`, `kanjiQuizStyles`) và bổ sung **`lang="ja"` cho 17 container tiếng Nhật** còn thiếu.
+    + Thêm `@media (prefers-reduced-motion: reduce)`, tắt 13 cánh hoa rơi khi đang thi Quiz / Sakura Match / luyện viết Kanji, thay 4 vòng lặp SMIL `<animate>` vô hạn trong `SakuraGarden.jsx`, bỏ `transition: all` và animation lặp vô tận không cần thiết (`streakPulse`, sóng âm animate `height`).
+    + Gắn phím tắt bàn phím trên Flashcard (`Space`/`Enter` lật thẻ, `1–4` chấm FSRS, `←/→` chuyển thẻ, `R` phát âm); sửa 11 nhóm `<div onClick>` thiếu `role="button"`/`tabIndex`/`onKeyDown`; xử lý triệt để **129 `!important`** (gỡ các `outline: none !important` đang phá `:focus-visible`), bổ sung focus trap & khóa cuộn nền cho toàn bộ 6 Modal; thay 4 lệnh `window.alert()` bằng thông báo toast.
 
 ---
 
-### ⚡ P1.5 (Medium-High): Tối Ưu Hiệu Năng React 19 / Bundle, Tách God Files, Gia Cố PWA & Dọn Dead Code
-* **Mục tiêu:** Đưa kiến trúc Frontend lên chuẩn hiệu năng sản xuất (production-grade) và gọn sạch trước khi tạm dừng Frontend để tập trung học & triển khai Backend Java Spring Boot ở `P2.1`.
+### ⚡ P1.5 (Medium-High): Bộ Test Vitest, Tối Ưu Hiệu Năng React 19 / Bundle, Gia Cố PWA/Sync, Tách God Files & Vá Edge-Case
+* **Mục tiêu:** Xây chốt chặn kiểm thử tự động (Vitest), đưa kiến trúc Frontend lên chuẩn hiệu năng & bảo mật sản xuất (production-grade) và gọn sạch trước khi tạm dừng Frontend để tập trung học & triển khai Backend Java Spring Boot ở `P2.1`.
 * **Các hạng mục triển khai:**
+  - **Thiết lập Bộ Kiểm Thử Tự Động Vitest (`Tier 1–3`):**
+    + Cài `vitest` (v4.x), `@testing-library/react`, `@testing-library/user-event`, `happy-dom` kèm `vitest.config.js` riêng (không chạy `pwaPrecachePlugin`, mặc định `node` env chạy `< 1s` cho logic thuần).
+    + Phủ tối thiểu **Tier 1 (Critical):** `fsrsAlgo`, `srsAlgo`, `typingValidator`, `stringUtils`, `backupValidator`, `canonicalIds`; **Tier 2 (High):** `apiClient`, `syncService`, `statsUtils`, `FuriganaText` chống ReDoS; **Tier 3 (Integration):** `useQuizEngine`, `useAudioPlayer`, `useSpeechRecognition`, `Translator`, `BackupRestoreModal`.
   - **Tối ưu Bundle Size (giảm mạnh entry chunk `index-*.js` đang nặng `426.7 kB`):**
     + Tách `src/services/contentService.js` thành `curriculumMetaService.js` nhẹ (~2 KB cho App Shell/Router/Store) và 4 domain services tải động bằng `import()` theo từng route (`vocabService`, `grammarService`, `kanjiService`, `kaiwaService`) để `React.lazy` tách được cả dữ liệu lẫn UI.
     + Tách `manualChunks` trong `vite.config.js` thành `vendor-core` (`react`, `react-dom`, `react-router-dom`, `zustand`) và `vendor-ime` (`wanakana`); bổ sung preload chunk khi hover/focus điều hướng.
   - **Triệt tiêu Re-render diện rộng & Bão ghi `localStorage`:**
     + Chuyển các component từ God Facade Hook `useProgress()` (đang kéo `sync_queue` gây re-render toàn cục và vô hiệu hóa `React.memo` của `GrammarCard`) sang các atomic hooks có sẵn (`useLearnedItemRecord`, `useProgressActions`...).
-    + Gộp 6–10 lệnh `set()` rời rạc trong `reviewItem`, `recordKaiwaScore`, `recordKanaPractice` thành **1 lần `set()` nguyên tử** (giảm số lần `JSON.stringify` đồng bộ xuống `localStorage`); đưa `sakura_match_highscores` vào Zustand store (bỏ custom DOM event thủ công).
+    + Gộp 6–10 lệnh `set()` rời rạc trong `reviewItem`, `recordKaiwaScore`, `recordKanaPractice` thành **1 lần `set()` nguyên tử** (giảm số lần `JSON.stringify` đồng bộ xuống `localStorage`); đưa `sakura_match_highscores` vào Zustand store (bỏ custom DOM event thủ công và bỏ side-effect ghi `localStorage` trong `loadHighscoresFromStorage`).
     + Chuyển `useAudioPlayer` sang `useSyncExternalStore` trả boolean dẫn xuất (tránh re-render O(N) khi bấm loa); gom `useSpeechRecognition` lên cấp `KaiwaScreen`; giữ ổn định `handleCardClick` cho `React.memo` của `MatchCard`; tách tooltip khỏi lưới 371 ô `StatsHeatmap`; gắn timeout (`AbortSignal.timeout`) cho pipeline dịch đa tầng ở `Translator`.
-  - **Gia cố PWA & Sync Queue sẵn sàng cho Backend `P2.1`:**
-    + Loại trừ `/api/` khỏi chiến lược Cache-First trong `public/sw.js`.
-    + Đổi cơ chế `self.skipWaiting()` + `window.location.reload()` cưỡng bức ở `registerServiceWorker.js` thành banner *"Đã có bản cập nhật mới — Bấm để tải lại"* để không làm mất phiên Quiz/Match đang dở.
-    + Chốt chiến lược bảo toàn dữ liệu khi `sync_queue` vượt trần `500` mục và thu gọn queue khi phát sinh hành động `RESET`.
+  - **Gia cố Bảo mật & Độ tin cậy PWA / Sync / Runtime (sẵn sàng cho Backend `P2.1`):**
+    + **`public/sw.js` & `vite.config.js`:** Loại trừ `/api/` khỏi Cache-First; đổi kiểm tra host dịch sang `===`; kiểm tra `Content-Type` để **không cache `text/html` vào URL non-navigation** (chống Cache Poisoning với rewrite `vercel.json`); bọc background revalidate trong `event.waitUntil()`; bỏ `ignoreVary: true` cho tài nguyên động; đổi `buildHash` băm theo nội dung tài nguyên root (`index.html`, `manifest.json`, `favicon.svg`). Đổi cơ chế `self.skipWaiting()` + `window.location.reload()` cưỡng bức ở `registerServiceWorker.js` thành banner *"Đã có bản cập nhật mới — Bấm để tải lại"*.
+    + **`apiClient.js` & `syncService.js`:** Validate `new URL(baseUrl)` bắt buộc `https:` ở production, chặn `endpoint.startsWith('//')`, dùng `new Headers()` và kiểm tra `Content-Type` trước `.json()`. Đổi `flushSyncQueue` sang **Fail-Closed** (không xóa queue khi thiếu mảng `ackedEventIds` hợp lệ), thêm mutex chống gửi trùng, phân loại lỗi `401/4xx/5xx`, chốt chiến lược vượt trần `500` mục, thu gọn queue khi `RESET` và đồng bộ `SYNC_SCHEMA_VERSION = 3`.
+    + **Bảo vệ Runtime (`FuriganaText`, `Speech`, `Audio`):** Chặn Exponential ReDoS $O(2^p)$ trong `FuriganaText.jsx` (`alignKanjiWithKana`); sửa `useSpeechRecognition.js` gọi `clearAllTimers()` đầu `onstart`, dọn `isListeningRef` + null handler trước `abort()` và giới hạn auto-restart; sửa `useAudioPlayer.js` chặn `//evil.com/x.mp3` (`^\/(?!\/)`) và thêm `ー` vào `cleanJapaneseText`.
+  - **Vá các Edge-Case Phụ (`P2`):**
+    + `statsUtils.js`: dùng hàm Kana đơn điệu (hết tụt 26 điểm ở mốc 30 từ và không thưởng khi `correctKana === 0`), thay `typeof val === 'number'` bằng `Number.isFinite` cho `kaiwaScores`.
+    + `SakuraMatchScreen.jsx` & `MatchHighscoreModal.jsx`: so điều kiện thắng với `cards.length / 2` (tránh bất khả thắng với bài `< 10` từ), chống gian lận đồng hồ khi chuyển tab và dùng chung `DIFFICULTY_CONFIG` từ `matchUtils.js`.
+    + `QuizScreen.jsx` & `useQuizEngine.js`: giữ bộ lọc `onlyDue` khi còn 1–3 từ đến hạn, clamp `quizLength >= 1`, đồng bộ `isAnswerCorrect` với `customIsCorrect`.
+    + `KanjiCanvasPad.jsx`: chuyển sang Pointer Events (tránh bắn đúp `onFinishStroke` trên mobile) và `ctx.setTransform` theo DPR.
+    + `fsrsAlgo.js`, `stringUtils.js`, `soundEffects.js`, `ErrorBoundary.jsx`, `manifest.json`: giữ `Hard < Good` khi `elapsedDays === 0` sau `Again`, validate `weights.every(Number.isFinite)`, không tăng `lapses` thẻ `new`, sửa `formatIntervalVi(364)`; thêm `～` (U+FF5E) và tránh đổi `母です` ➔ `はわです` trong `stringUtils.js`; thêm `.catch()` cho `ctx.resume()` trong `soundEffects.js`; ẩn `error.message` ở production trong `ErrorBoundary.jsx`; bỏ khóa `"orientation": "portrait"` trong `public/manifest.json`.
   - **Tách God Files & Dọn Dead Code:**
-    + Tách các file quá tải trách nhiệm: `src/store/progressStore.js` (1.190 dòng ➔ `migrations/canonicalMigration.js`, `utils/backupValidator.js`, `utils/streakUtils.js`), `src/styles/sakura.css` (1.310 dòng, 78 `!important` ➔ `sakura-core.css` + CSS riêng từng lazy screen), `Translator.jsx` (873 dòng ➔ `translationService.js` + `useTranslator.js`), `MistakeVaultModal.jsx` (766 dòng), `KanaScreen.jsx` & `SakuraMatchScreen.jsx` (tách engine hook + play view), `VocabScreen.jsx`, `BackupRestoreModal.jsx`, `App.jsx`.
-    + Xóa dead code đã kiểm chứng: `calculateSM2` trong `src/utils/srsAlgo.js` (chỉ giữ hàm ngày hoặc đổi thành `dateUtils.js`), ~20 `export` thừa nội bộ, các CSS selector/keyframe chết (`.kaiwa-category-chip`, `.jp-text` trùng, `@keyframes fadeIn`, lời gọi `@keyframes pulse` không tồn tại), cập nhật `"version"` trong `package.json` và dọn `ignorePatterns` cũ trong `.oxlintrc.json`.
+    + Tách các file quá tải trách nhiệm: `src/store/progressStore.js` (1.190 dòng ➔ `migrations/canonicalMigration.js`, `utils/backupValidator.js`, `utils/streakUtils.js`), `src/styles/sakura.css` (1.310 dòng, **82 `!important`** ➔ `sakura-core.css` + CSS riêng từng lazy screen), `Translator.jsx` (873 dòng ➔ `translationService.js` + `useTranslator.js`), `MistakeVaultModal.jsx` (766 dòng), `KanaScreen.jsx` & `SakuraMatchScreen.jsx` (tách engine hook + play view), `VocabScreen.jsx`, `BackupRestoreModal.jsx`, `App.jsx`.
+    + Xóa dead code đã kiểm chứng: `calculateSM2` trong `src/utils/srsAlgo.js` (chỉ giữ hàm ngày hoặc đổi thành `dateUtils.js`), ~20 `export` thừa nội bộ (gồm 4 hàm async chưa gọi trong `src/services/`), các CSS selector/keyframe chết (`.kaiwa-category-chip`, `.jp-text` trùng, `@keyframes fadeIn`, lời gọi `@keyframes pulse` không tồn tại), cập nhật `"version"` trong `package.json` và dọn `ignorePatterns` cũ trong `.oxlintrc.json`.
   - **Cột mốc Git chốt nền tảng Frontend:** *Hoàn thành `P1.3 ➔ P1.5` ➔ Merge `project-update-temp` về `main` trước khi chuyển sang giai đoạn Backend `P2.1`.*
 
 ---
@@ -91,12 +112,13 @@ flowchart TD
     + Sử dụng **Java Collections (`HashMap`, `ArrayList`, `HashSet`)** và Stream API để thuật toán xác thực từ điển và so khớp màu Wordle đạt độ phức tạp $O(1)$ siêu tốc.
   - **Tầng RESTful Controller & Spring Security:**
     + Xây dựng RESTful API chuẩn mực:
-      - `POST /api/v1/progress/sync`: Đồng bộ cây Bonsai, chuỗi Streak, lịch sử SM-2/FSRS và Sync Queue từ P1.1 lên đám mây.
+      - `POST /api/v1/progress/sync`: Đồng bộ cây Bonsai, chuỗi Streak, lịch sử **FSRS-4.5** và Sync Queue (`SYNC_SCHEMA_VERSION = 3`) lên đám mây.
       - `POST /api/v1/wordle/guess`: Nhận từ đoán, kiểm tra từ điển và trả về mảng trạng thái màu.
       - `GET /api/v1/wordle/hint`: Gọi an toàn sang Gemini API lấy gợi ý bí mật.
       - `GET /api/v1/wordle/leaderboard`: Lấy bảng vàng thành tích theo thời gian.
-    + Bảo mật xác thực người dùng bằng **Spring Security 6 + Stateless JWT Authentication**.
-    + **Nối dây tầng Frontend Async đã chuẩn bị từ `P1.1`:** Kích hoạt `apiClient.js` (bổ sung cơ chế timeout thực tế), gắn trigger cho `flushPendingSync` (`sync_queue`), và chuyển dần các điểm gọi đồng bộ `*Sync()` còn lại (Route Guards ở `App.jsx`, `Kana`, `SakuraMatch`, `statsUtils`) sang tải động từ API PostgreSQL.
+      - `POST /api/v1/translate` *(tùy chọn proxy)*: Thay thế gọi trực tiếp Google/MyMemory qua GET query string từ trình duyệt để bảo vệ quyền riêng tư và chống chặn 429.
+    + Bảo mật xác thực người dùng bằng **Spring Security 6 + Refresh Token trong Cookie (`HttpOnly; Secure; SameSite=Lax`) kết hợp Access Token JWT ngắn hạn giữ trong RAM** (không lưu JWT dài hạn trong `localStorage`).
+    + **Nối dây tầng Frontend Async đã chuẩn bị từ `P1.1`:** Kích hoạt `apiClient.js` (kèm timeout & cập nhật CSP `connect-src`), gắn trigger cho `flushPendingSync` (`sync_queue`), và chuyển dần các điểm gọi đồng bộ `*Sync()` còn lại (Route Guards ở `App.jsx`, `Kana`, `SakuraMatch`, `statsUtils`) sang tải động từ API PostgreSQL.
   - **Tầng Lập lịch Tự động (Cronjob Task Scheduler):**
     + Sử dụng `@Scheduled(cron = "0 0 0 * * ?")` để đúng 00:00 hằng ngày tự động bốc từ bí mật mới cho Wordle, xác thực qua Blacklist và đẩy vào CSDL.
   - **Tầng Cơ sở Dữ liệu & Caching (Persistence Layer):**
@@ -131,7 +153,7 @@ flowchart TD
   - *Chặn sao chép:* Khóa sự kiện `Ctrl + V` trên ô nhập.
   - *Bảng vàng & Phòng đấu bạn bè:* Lưu trên **Redis Sorted Sets (P2.1)**, tính điểm kết hợp lượt đoán và thời gian hoàn thành (giây), hỗ trợ tạo mã phòng cùng thi đấu real-time.
 * **Giao diện & Đa ngôn ngữ:**
-  - Hỗ trợ chế độ nền **Sáng / Tối (Dark/Light mode)** theo hệ thống hoặc thủ công, kết hợp quy hoạch hệ thống **Design Tokens CSS Variables** (`[data-theme="dark"]`) thay thế các mã màu hex inline để đồng bộ giao diện toàn ứng dụng.
+  - Kích hoạt công tắc chuyển chế độ **Sáng / Tối (`Dark/Light mode`)** theo hệ thống (`prefers-color-scheme`) hoặc thủ công trong `settingsStore.js`, tận dụng trực tiếp hệ Design Tokens `[data-theme="dark"]` đã dựng sẵn từ **`P1.4a`** (`DESIGN.md` + `src/styles/tokens.css`).
   - Song ngữ giao diện **Việt – Anh (VI / EN)**.
 
 ---
@@ -153,8 +175,7 @@ flowchart TD
   3. *Cửa hàng tiện lợi (Konbini):* Nhân viên hỏi có cần hâm nóng cơm hộp, lấy túi nilong hay đũa không.
   4. *Khách sạn truyền thống Ryokan:* Lễ tân hướng dẫn giờ tắm onsen và giờ ăn tối Kaiseki.
 * **Cơ chế kỹ thuật:**
-  - Sử dụng Google Gemini API (`gemini-1.5-flash` hoặc `gemini-2.0-flash` trên Google AI Studio) phản hồi siêu tốc dưới 1 giây.
-  - Người dùng dán Google AI Studio API Key cá nhân miễn phí vào mục cài đặt (lưu cục bộ trong trình duyệt, bảo mật 100%).
+  - Gọi **Google Gemini API** (model hiện hành cấu hình qua biến môi trường phía server, vd `gemini-2.5-flash`) **thông qua Spring Boot Backend Proxy từ `P2.1`** (`POST /api/v1/roleplay/chat`) kèm rate limiting theo tài khoản — **tuyệt đối không lưu API Key trong trình duyệt (`localStorage`)**.
   - Hộp phản hồi thông minh:
     + Câu đối đáp tiếng Nhật của nhân vật ảo kèm nút loa 🔊 nghe phát âm chuẩn.
     + Nhận xét cách nói của học viên: phân tích ngữ pháp nhẹ nhàng và gợi ý cách dùng từ chuẩn người Tokyo.
