@@ -222,7 +222,7 @@ export const QuizTypingInput = ({
           >
             🇻🇳 Tiếng Việt
           </button>
-          {!isAnswered && direction === 'to_ja' && inputMode !== 'vietnamese' && (
+          {!isAnswered && direction === 'to_ja' && inputMode === 'katakana' && (
             <button
               type="button"
               onMouseDown={(e) => e.preventDefault()}
@@ -406,9 +406,17 @@ export const QuizTypingInput = ({
         )}
       </div>
 
-      {!isAnswered && direction === 'to_ja' && (
+      {!isAnswered && direction === 'to_ja' && (inputMode === 'katakana' || inputMode === 'romaji') && (
         <div style={{ fontSize: '0.78rem', color: '#64748b', textAlign: 'center', marginTop: '-8px' }}>
-          Mẹo trường âm Katakana (ー): gõ dấu <code>-</code> (vd: <code>ko-hi-</code> ➔ コーヒー, <code>te-buru</code> ➔ テーブル){inputMode !== 'vietnamese' ? ' hoặc chạm nút ー' : ''}.
+          {inputMode === 'katakana' ? (
+            <>
+              Trường âm Katakana (ー): gõ dấu <code>-</code> hoặc chạm nút <code>ー</code> (vd: <code>ko-hi-</code> ➔ コーヒー, <code>te-buru</code> ➔ テーブル).
+            </>
+          ) : (
+            <>
+              Trường âm Katakana: gõ dấu <code>-</code> hoặc lặp nguyên âm (vd: <code>ko-hi-</code>, <code>teeburu</code>).
+            </>
+          )}
         </div>
       )}
 
