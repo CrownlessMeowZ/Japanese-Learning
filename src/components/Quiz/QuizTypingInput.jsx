@@ -142,6 +142,18 @@ export const QuizTypingInput = ({
     if (inputRef.current) inputRef.current.focus();
   };
 
+  // Chèn nhanh dấu trường âm Katakana (ー) tại con trỏ cho người dùng điện thoại
+  const handleInsertLongVowel = () => {
+    if (isAnswered) return;
+    const el = inputRef.current;
+    const start = el && typeof el.selectionStart === 'number' ? el.selectionStart : inputVal.length;
+    const end = el && typeof el.selectionEnd === 'number' ? el.selectionEnd : inputVal.length;
+    const nextVal = inputVal.slice(0, start) + 'ー' + inputVal.slice(end);
+    pendingCaretRef.current = start + 1;
+    setInputVal(nextVal);
+    if (el) el.focus();
+  };
+
   const hintText = hintLevel > 0
     ? generateHint({ target, direction, hintLevel })
     : '';
@@ -162,7 +174,7 @@ export const QuizTypingInput = ({
         borderRadius: '12px',
         border: '1px solid #e2e8f0'
       }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+        <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '6px' }}>
           <span style={{ fontSize: '0.82rem', color: '#64748b', fontWeight: '700' }}>
             Bộ gõ:
           </span>
@@ -210,6 +222,26 @@ export const QuizTypingInput = ({
           >
             🇻🇳 Tiếng Việt
           </button>
+          {!isAnswered && direction === 'to_ja' && inputMode !== 'vietnamese' && (
+            <button
+              type="button"
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={handleInsertLongVowel}
+              title="Chèn dấu trường âm Katakana (ー) — hoặc gõ dấu - trên bàn phím"
+              style={{
+                padding: '4px 10px',
+                fontSize: '0.8rem',
+                fontWeight: '700',
+                borderRadius: '10px',
+                border: '1px solid #cbd5e1',
+                backgroundColor: '#ffffff',
+                color: '#334155',
+                cursor: 'pointer',
+              }}
+            >
+              ー Trường âm
+            </button>
+          )}
         </div>
 
         {/* Nút Gợi ý (Hint) */}
@@ -373,6 +405,12 @@ export const QuizTypingInput = ({
           </button>
         )}
       </div>
+
+      {!isAnswered && direction === 'to_ja' && (
+        <div style={{ fontSize: '0.78rem', color: '#64748b', textAlign: 'center', marginTop: '-8px' }}>
+          Mẹo trường âm Katakana (ー): gõ dấu <code>-</code> (vd: <code>ko-hi-</code> ➔ コーヒー, <code>te-buru</code> ➔ テーブル){inputMode !== 'vietnamese' ? ' hoặc chạm nút ー' : ''}.
+        </div>
+      )}
 
       {/* PHẢN HỒI KẾT QUẢ SAU KHI NỘP (FEEDBACK BANNER) */}
       {isAnswered && (() => {

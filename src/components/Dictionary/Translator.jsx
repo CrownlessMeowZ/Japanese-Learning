@@ -37,7 +37,7 @@ export const Translator = ({ onBack }) => {
   const [errorMessage, setErrorMessage] = useState(null);
   const [isOfflineResult, setIsOfflineResult] = useState(false);
   const [copySuccess, setCopySuccess] = useState(false);
-  const [isSwapping, setIsSwapping] = useState(false);
+  const [swapCount, setSwapCount] = useState(0);
   const [spellSuggestion, setSpellSuggestion] = useState(null);
   const [history, setHistory] = useState([]);
   const [isOnline, setIsOnline] = useState(() => (typeof navigator !== 'undefined' ? navigator.onLine : true));
@@ -524,8 +524,7 @@ export const Translator = ({ onBack }) => {
       abortControllerRef.current = null;
     }
     setIsLoading(false);
-    setIsSwapping(true);
-    setTimeout(() => setIsSwapping(false), 300);
+    setSwapCount((prev) => prev + 1);
 
     const nextSourceLang = targetLang;
     const nextTargetLang = sourceLang;
@@ -667,6 +666,51 @@ export const Translator = ({ onBack }) => {
 
       {/* Main Card Container */}
       <div style={styles.mainCard}>
+        {/* Thanh ngôn ngữ kiểu Google Translate: giữ Tiếng Nhật / Tiếng Việt hai bên, nút đảo chiều xoay ở giữa */}
+        <div className="translator-lang-bar">
+          <div className="translator-lang-side-left">
+            <span style={styles.langBarSourceBadge}>
+              {sourceLang === 'ja' ? '🇯🇵 Tiếng Nhật' : '🇻🇳 Tiếng Việt'}
+            </span>
+          </div>
+
+          <button
+            type="button"
+            className="translator-swap-btn"
+            onClick={handleSwapLanguages}
+            title={`Đảo chiều ngôn ngữ (${sourceLang.toUpperCase()} ↔ ${targetLang.toUpperCase()})`}
+            aria-label="Đảo chiều ngôn ngữ"
+          >
+            <span
+              className="translator-swap-icon"
+              style={{ transform: `rotate(${swapCount * 180}deg)` }}
+              aria-hidden="true"
+            >
+              <svg
+                width="18"
+                height="18"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.9"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              >
+                <path d="M17 3l4 4-4 4" />
+                <path d="M21 7H3" />
+                <path d="M7 21l-4-4 4-4" />
+                <path d="M3 17h18" />
+              </svg>
+            </span>
+          </button>
+
+          <div className="translator-lang-side-right">
+            <span style={styles.langBarTargetBadge}>
+              {targetLang === 'ja' ? '🇯🇵 Tiếng Nhật' : '🇻🇳 Tiếng Việt'}
+            </span>
+          </div>
+        </div>
+
         {/* Dual Input/Output Grid */}
         <div style={styles.grid}>
           {/* 1. Component Nhập Liệu */}
@@ -677,13 +721,10 @@ export const Translator = ({ onBack }) => {
               if (spellSuggestion) setSpellSuggestion(null);
             }}
             sourceLang={sourceLang}
-            targetLang={targetLang}
             sourcePhonetic={sourcePhonetic}
             maxLength={MAX_TRANSLATOR_INPUT_LENGTH}
-            isSwapping={isSwapping}
             isRomajiMisplaced={isRomajiMisplaced}
             isListening={isListening}
-            onSwapLanguages={handleSwapLanguages}
             onSwitchToJaVi={handleSwitchToJaVi}
             onTranslate={() => handleTranslate()}
             onClear={handleClear}
@@ -819,6 +860,28 @@ const styles = {
     padding: 'clamp(14px, 4vw, 24px)',
     boxShadow: '0 12px 36px rgba(233, 30, 140, 0.08), 0 2px 8px rgba(0, 0, 0, 0.02)',
     border: '1.5px solid #fce7f3',
+  },
+  langBarSourceBadge: {
+    display: 'inline-flex',
+    alignItems: 'center',
+    backgroundColor: '#fff0f6',
+    color: '#be185d',
+    padding: '6px 14px',
+    borderRadius: '10px',
+    fontSize: '0.86rem',
+    fontWeight: '700',
+    border: '1px solid #fbcfe8',
+  },
+  langBarTargetBadge: {
+    display: 'inline-flex',
+    alignItems: 'center',
+    backgroundColor: '#f8fafc',
+    color: '#334155',
+    padding: '6px 14px',
+    borderRadius: '10px',
+    fontSize: '0.86rem',
+    fontWeight: '700',
+    border: '1px solid #e2e8f0',
   },
   grid: {
     display: 'grid',
