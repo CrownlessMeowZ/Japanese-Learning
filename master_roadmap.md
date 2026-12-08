@@ -1,18 +1,17 @@
 # 🌸 Kế Hoạch Kỹ Thuật Tổng Thể & Lộ Trình Tiến Hóa Tương Lai (Nihongo Master Roadmap)
 
 > [!NOTE]
-> **Định hướng & Quy ước Roadmap:** Dự án vận hành theo mô hình **Offline-First PWA 4 tầng** (React 19.2 + React Router 7 + Async Services `src/services/` + Cỗ máy trí nhớ **FSRS-4.5** + Zustand `persist v3` & **Offline Sync Queue**). Tài liệu này chỉ theo dõi **các cột mốc sắp triển khai (`P1.3 ➔ P3.2`)** — mỗi khi hoàn tất một mốc, mục đó sẽ được gỡ khỏi roadmap và cập nhật vào `README.md` (lịch sử chi tiết lưu trong `git log`).
+> **Định hướng & Quy ước Roadmap:** Dự án vận hành theo mô hình **Offline-First PWA 4 tầng** (React 19.2 + React Router 7 + Async Services `src/services/` + Cỗ máy trí nhớ **FSRS-4.5** + Zustand `persist v3` & **Offline Sync Queue**). Tài liệu này chỉ theo dõi **các cột mốc sắp triển khai (`P1.4 ➔ P3.2`)** — mỗi khi hoàn tất một mốc, mục đó sẽ được gỡ khỏi roadmap và cập nhật vào `README.md` (lịch sử chi tiết lưu trong `git log`).
 
 ---
 
-## 🗺️ Lộ Trình Tiến Hóa Sắp Tới (P1.3 ➔ P3.2)
+## 🗺️ Lộ Trình Tiến Hóa Sắp Tới (P1.4 ➔ P3.2)
 
 ```mermaid
 flowchart TD
-    Baseline["✅ NỀN TẢNG HIỆN TẠI (Đã hoàn thành P0.1 ➔ P1.2 & Hotfix P0)<br/>15 bài Dekiru Nihongo N5 (965 từ, 65 ngữ pháp, 60 Kaiwa, 60 Kanji, 237 Kana)<br/>BrowserRouter • Async Services • FSRS-4.5 • Zustand v3 • Canonical IDs • Sync Queue • PWA Offline"]
+    Baseline["✅ NỀN TẢNG HIỆN TẠI (Đã hoàn thành P0.1 ➔ P1.3)<br/>15 bài Dekiru Nihongo N5 (965 từ, 65 ngữ pháp, 60 Kaiwa, 60 Kanji, 237 Kana)<br/>BrowserRouter • Async Services • FSRS-4.5 • Zustand v3 • CSP/HSTS/COOP & Safe Storage • MIT LICENSE & Synced Docs"]
 
-    subgraph Milestone_Next["🚀 CÁC GIAI ĐOẠN SẮP TRIỂN KHAI (P1.3 ➔ P3.2)"]
-        P13["P1.3 (Critical/High - Đang triển khai): Hotfix Bảo mật/Logic P0, Vệ sinh Git & Đồng bộ Tài liệu<br/>• P0 Bảo mật: CSP/HSTS/COOP (vercel.json), npm audit fix, chặn Prototype Hijacking/DoS Backup & Safe Storage<br/>• P0 Logic biên: FSRS snapshot/addDaysToDate, Typing to_vi/to_ja & IME toHiragana, Translator VI→JA/MyMemory<br/>• P1 Repo & Docs: Gỡ .pyc, .gitignore, dọn 14 script, tạo LICENSE (MIT) & đồng bộ README.md/AGENTS.md"]
+    subgraph Milestone_Next["🚀 CÁC GIAI ĐOẠN SẮP TRIỂN KHAI (P1.4 ➔ P3.2)"]
         P14["P1.4 (High): Design System (DESIGN.md + Tokens), Nâng cấp UI/UX Unslop & Accessibility<br/>• P1.4a (Làm trước): Lập DESIGN.md + tokens.css (Light Washi/Dark Sumi, #be185d AA), kéo từ P2.2<br/>• Brand/Icons/JP: Favicon Sakura + PNG PWA, lucide-react, xử lý 129 !important, 17 lang=ja & 5 font Kanji<br/>• UX/Craft/A11y: Vá badge FSRS + Popover, gọt Splash 4.5s/Welcome 6 nút/copy slop/SMIL Bonsai, Header/Mobile & A11y"]
         P15["P1.5 (Medium-High): Vitest Unit Tests, Tối ưu Bundle/Re-render, Gia cố SW/Sync & Tách God Files<br/>• Bộ Unit Test tự động Vitest (Tier 1–3), tách dữ liệu khỏi main bundle (426 kB), atomic hooks & gộp set()<br/>• Gia cố sw.js (chống cache HTML 200, /api/, waitUntil), FuriganaText ReDoS, Speech/Audio, syncService Fail-Closed<br/>• Tách God Files (progressStore, sakura.css 82 !important, Translator...), vá edge-case P2 & xóa SM-2"]
         P21["P2.1 (High): Backend Fullstack Java Core & Spring Boot 3<br/>• Java Core Engine, Spring Security 6 (HttpOnly Refresh Cookie + RAM Access JWT), PostgreSQL/MySQL, Redis<br/>• API /api/v1/progress/sync (FSRS-4.5), proxy Dịch/AI an toàn, Cronjob 00:00, nối apiClient + gỡ *Sync()"]
@@ -22,8 +21,7 @@ flowchart TD
         P32["P3.2 (Low / R&D): Trực Quan Hóa Cao Độ Ngữ Điệu (Pitch Accent F0 Visualizer)<br/>• Trích xuất tần số cơ bản F0 qua Web Audio API AnalyserNode"]
     end
 
-    Baseline --> P13
-    P13 --> P14
+    Baseline --> P14
     P14 --> P15
     P15 --> P21
     P21 --> P22
@@ -34,22 +32,7 @@ flowchart TD
 
 ---
 
-## 📌 CHI TIẾT 8 GIAI ĐOẠN SẮP TRIỂN KHAI (P1.3 ➔ P3.2)
-
-### 🛡️ P1.3 (Critical / High - Đang triển khai): Hotfix Bảo Mật & Logic Biên P0, Vệ Sinh Git & Đồng Bộ Tài Liệu
-* **Mục tiêu:** Khóa triệt để các lỗ hổng bảo mật & lỗi nghiệp vụ mức `P0` đã kiểm chứng, hoàn tất vệ sinh Git/đường dẫn cá nhân và đồng bộ chính xác tài liệu kho mã nguồn trước khi chuyển sang `P1.4a` (`DESIGN.md` & Tokens).
-* **Nhóm P0 — Bảo mật, Supply Chain & An toàn Dữ liệu (ưu tiên triển khai trước):**
-  - **Security Headers & Supply Chain:** Bổ sung `Content-Security-Policy` (CSP), `Strict-Transport-Security` (HSTS) và `Cross-Origin-Opener-Policy` (COOP) vào `vercel.json`; chạy `npm audit fix` xử lý 2 CVE mức `HIGH` (`vite`, `source-map-js`).
-  - **Chặn Prototype Hijacking & Backup/Storage DoS:** Chặn khóa cấm (`__proto__`, `constructor`, `prototype`) trong `progressStore.js` (`healMistakeVault`, `sanitizeSakuraHighscores`, `migrateStateToCanonicalIds`) và `canonicalIds.js` (`Object.hasOwn` / `Object.create(null)`). Trong `BackupRestoreModal.jsx` & `progressStore.js` / `settingsStore.js`: giới hạn dung lượng file upload (`<= 2 MB`), giới hạn số lượng key mỗi map, whitelist từng trường thay vì spread `...entry`, kiểm tra ngày lịch hợp lệ (`isValidCalendarDate`), clamp trần số học (`interval`, `reps`, `wrongCount`, `activity`, `correctAnswers <= totalPracticed`), bọc `try/catch` xử lý `QuotaExceededError`/`SecurityError` không báo thành công giả, đồng bộ trạng thái `sakura_match_highscores` khi khôi phục backup cũ, giữ nguyên streak khi lệch múi giờ lùi 1 ngày (`diffDays === -1`) và trì hoãn `URL.revokeObjectURL`.
-* **Nhóm P0 — Vá Lỗi Logic Biên Cốt Lõi (FSRS, Typing/IME & Translator):**
-  - **FSRS & Date Safety (`fsrsAlgo.js`, `srsAlgo.js`):** Sửa `getCardMemorySnapshot` bảo toàn `retrievability` đã nội suy cho thẻ SM-2 quá hạn thiếu `lastReviewedAt`; chặn `addDaysToDate` sinh `"NaN-NaN-NaN"` hoặc rollover ngày sai (`2026-02-31`); chuẩn hóa ngày trong `isCardDue` tránh ISO timestamp/chuỗi hỏng làm thẻ mất khỏi hàng ôn.
-  - **Typing Validator & Japanese IME (`typingValidator.js`, `romajiConverter.js`, `QuizTypingInput.jsx`):** Sửa `matchesVietnameseMeaning` chặn câu phủ định ngược nghĩa (`"không khỏe mạnh"`) ăn điểm + bỏ dấu câu thừa (`"tôi."`); siết fuzzy Levenshtein `to_ja` tránh chấm đúng nhầm từ khác nghĩa/chia thể (`はじめました` ≠ `はじめまして`, `おとうさん` ≠ `おとうとさん`); loại entry sai trường âm khỏi `COMMON_KATAKANA_MAP`, hỗ trợ macron (`tēburu`/`sētā`), chữ số full-width (`NFKC`), tách biến thể `/` và chặn input chỉ dấu câu; sửa `QuizTypingInput.jsx` dùng `wanakana.toHiragana` (tránh Caps Lock ra Katakana, xử lý `tch` & giữ vị trí con trỏ).
-  - **Translator (`Translator.jsx`, `TranslatorInput.jsx`):** Sửa lỗi `wanakana.isRomaji()` cướp chiều dịch `VI ➔ JA` khi gõ tiếng Việt không dấu (`"xin chao"`); kiểm tra `mmData.responseStatus === 200` của MyMemory tránh hiển thị thông báo hết quota làm bản dịch; sửa thứ tự unescape HTML entity (`&amp;` sau cùng); bỏ ghi đè `setIsOfflineResult(false)` xóa cờ offline sau Transliteration Guard; thêm giới hạn `maxLength` trên ô nhập.
-* **Nhóm P1 — Vệ sinh Git, Bảo mật Đường dẫn & Đồng bộ Tài liệu:**
-  - **Vệ sinh Git & Path:** Gỡ file nhị phân `scripts/__pycache__/export_grammar.cpython-311.pyc` khỏi Git (`git rm --cached`), bổ sung rule chặn Python (`__pycache__/`, `*.py[cod]`, `.venv/`), Windows (`Thumbs.db`, `Desktop.ini`) và deploy/test cache (`.vercel/`, `coverage/`, `*.tsbuildinfo`) vào `.gitignore`; dọn dẹp 14/15 script one-off trong `scripts/*.py` đang hardcode đường dẫn máy cá nhân (`C:\Users\...`, `D:\VS Code\...`).
-  - **Hoàn thiện hồ sơ Repo & Đồng bộ `README.md` / `AGENTS.md`:** Tạo file `LICENSE` (MIT) sửa lỗi 404 từ badge License *(ghi chú: `AGENTS.md` đã được commit từ `8f01b85`)*. Cập nhật `README.md` khớp thực tế code: số lượng Kana (`107 Hiragana + 130 Katakana = 237 âm` & đối chiếu `total: 92` ở `statsUtils.js`), từ điển offline (`965 từ vựng + 200 mục offlineDictionary.js`, chưa lập chỉ mục 60 Hán tự), cây thư mục đầy đủ, routes thiếu `/` và `/match/:lessonId`, `<BrowserRouter>` tại `src/main.jsx`, `LessonModal` (**5 kỹ năng**), mô tả đúng `apiClient.js`/`dictionaryService.js`, bỏ mô tả sai nền tối *Sumi* / `favicon.svg` / `translate3d` / nhãn "AI" phóng đại, bổ sung `P1.3–P1.5` vào bảng Roadmap và hướng dẫn ETL. Cập nhật `AGENTS.md` phản ánh đúng hiện trạng inline styles, phạm vi `useAsyncService` và quy ước `DESIGN.md`.
-
----
+## 📌 CHI TIẾT 7 GIAI ĐOẠN SẮP TRIỂN KHAI (P1.4 ➔ P3.2)
 
 ### 🎨 P1.4 (High): Design System (`DESIGN.md` + Tokens), Nâng Cấp UI/UX Chuẩn `unslop`, Vector Icons & Accessibility
 * **Mục tiêu:** Chốt nguồn sự thật thiết kế (`DESIGN.md` + CSS Custom Properties) trước khi chạm giao diện để loại bỏ rework 3 lần, xóa cảm giác "vibecoded / mùi AI" trên lớp Chrome, chuẩn hóa nhận diện thương hiệu Sakura và nâng chuẩn Accessibility (A11y) cho Portfolio trình diễn Nhà tuyển dụng.
@@ -100,7 +83,7 @@ flowchart TD
   - **Tách God Files & Dọn Dead Code:**
     + Tách các file quá tải trách nhiệm: `src/store/progressStore.js` (1.190 dòng ➔ `migrations/canonicalMigration.js`, `utils/backupValidator.js`, `utils/streakUtils.js`), `src/styles/sakura.css` (1.310 dòng, **82 `!important`** ➔ `sakura-core.css` + CSS riêng từng lazy screen), `Translator.jsx` (873 dòng ➔ `translationService.js` + `useTranslator.js`), `MistakeVaultModal.jsx` (766 dòng), `KanaScreen.jsx` & `SakuraMatchScreen.jsx` (tách engine hook + play view), `VocabScreen.jsx`, `BackupRestoreModal.jsx`, `App.jsx`.
     + Xóa dead code đã kiểm chứng: `calculateSM2` trong `src/utils/srsAlgo.js` (chỉ giữ hàm ngày hoặc đổi thành `dateUtils.js`), ~20 `export` thừa nội bộ (gồm 4 hàm async chưa gọi trong `src/services/`), các CSS selector/keyframe chết (`.kaiwa-category-chip`, `.jp-text` trùng, `@keyframes fadeIn`, lời gọi `@keyframes pulse` không tồn tại), cập nhật `"version"` trong `package.json` và dọn `ignorePatterns` cũ trong `.oxlintrc.json`.
-  - **Cột mốc Git chốt nền tảng Frontend:** *Hoàn thành `P1.3 ➔ P1.5` ➔ Merge `project-update-temp` về `main` trước khi chuyển sang giai đoạn Backend `P2.1`.*
+  - **Cột mốc Git chốt nền tảng Frontend:** *Hoàn thành `P1.4 ➔ P1.5` ➔ Merge `project-update-temp` về `main` trước khi chuyển sang giai đoạn Backend `P2.1`.*
 
 ---
 
@@ -194,9 +177,10 @@ flowchart TD
 ---
 
 ## 🛡️ Tiêu Chuẩn Kỹ Thuật Đã Đạt Được Đến Hiện Tại
-- **Framework:** React 19.2 + React Router 7 + Vite 8.3 (Rolldown Rust Bundler).
+- **Framework:** React 19.2 + React Router 7 + Vite 8.4.2 (Rolldown Rust Bundler).
 - **Linter:** Oxlint đạt **0 warnings, 0 errors** trên toàn bộ 86 files.
 - **Build:** 119 modules biên dịch dưới 1 giây (đã tách riêng `vendor.js`, `index.js` và code-splitting theo màn hình).
+- **Bảo mật & Supply Chain:** `npm audit` 0 lỗ hổng, HTTP Security Headers (CSP/HSTS/COOP trên `vercel.json`), chặn Prototype Hijacking & Backup/Storage DoS.
 - **State Management:** Zustand 5.0 với Atomic Selectors + `useShallow` + Persist `v3` & Offline Sync Queue.
 - **Memory Engine:** FSRS-4.5 (`Stability`, `Difficulty`, `Retrievability`) tương thích ngược 100% dữ liệu SM-2 cũ.
 - **IME:** WanaKana 5.3 chuẩn hóa 100% quốc tế.
