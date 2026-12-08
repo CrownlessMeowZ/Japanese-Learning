@@ -14,7 +14,7 @@ import * as wanakana from 'wanakana';
 export const COMMON_KATAKANA_MAP = {
   biiru: 'ビール', 'bi-ru': 'ビール', 'bīru': 'ビール',
   biru: 'ビル',
-  koohii: 'コーヒー', 'ko-hi-': 'コーヒー', kohi: 'コーヒー', 'kōhī': 'コーヒー',
+  koohii: 'コーヒー', 'ko-hi-': 'コーヒー', 'kōhī': 'コーヒー',
   pan: 'パン', terebi: 'テレビ', toire: 'トイレ', wain: 'ワイン',
   juusu: 'ジュース', 'ju-su': 'ジュース', 'jūsu': 'ジュース',
   depaato: 'デパート', apaato: 'アパート', hoteru: 'ホテル',
@@ -25,14 +25,33 @@ export const COMMON_KATAKANA_MAP = {
   shatsu: 'シャツ', taoru: 'タオル', kamera: 'カメラ',
   pasokon: 'パソコン', sumaho: 'スマホ', nooto: 'ノート',
   pen: 'ペン', boorupen: 'ボールペン', shawaa: 'シャワー',
-  purezento: 'プレゼント', supoon: 'スプーン', fooku: 'フォーク',
+  purezento: 'プレゼント', supuun: 'スプーン', 'supu-n': 'スプーン', 'supūn': 'スプーン', fooku: 'フォーク',
   naifu: 'ナイフ', kappu: 'カップ', koppu: 'コップ',
   resutoran: 'レストラン', teepu: 'テープ',
   aisu: 'アイス', aisukuriimu: 'アイスクリーム',
-  beddo: 'ベッド', patei: 'パーティー', paatii: 'パーティー',
+  beddo: 'ベッド', paatii: 'パーティー',
   dansu: 'ダンス', karaoke: 'カラオケ',
-  intaanetto: 'インターネット', intanetto: 'インターネット'
+  intaanetto: 'インターネット'
 };
+
+const MACRON_HYPHEN_MAP = { ā: 'a-', ī: 'i-', ū: 'u-', ē: 'e-', ō: 'o-' };
+const MACRON_DOUBLE_MAP = { ā: 'aa', ī: 'ii', ū: 'uu', ē: 'ee', ō: 'oo' };
+const MACRON_OU_MAP = { ā: 'aa', ī: 'ii', ū: 'uu', ē: 'ei', ō: 'ou' };
+
+/**
+ * Mở rộng Romaji có dấu trường âm macron (ā, ī, ū, ē, ō) sang các biến thể chuẩn WanaKana
+ */
+export function expandMacronRomaji(text) {
+  if (!text || typeof text !== 'string' || !/[āīūēōĀĪŪĒŌ]/.test(text)) return [];
+  const low = text.trim().toLowerCase();
+  return [
+    ...new Set([
+      low.replace(/[āīūēō]/g, (ch) => MACRON_HYPHEN_MAP[ch]),
+      low.replace(/[āīūēō]/g, (ch) => MACRON_DOUBLE_MAP[ch]),
+      low.replace(/[āīūēō]/g, (ch) => MACRON_OU_MAP[ch]),
+    ]),
+  ];
+}
 
 /**
  * Chuyển chuỗi Romaji sang Hiragana chuẩn xác qua wanakana
@@ -54,7 +73,7 @@ export function romajiToJapanese(text) {
   const trimmed = text.trim().toLowerCase();
 
   // Nếu là từ mượn Katakana phổ biến (như biiru -> ビール, biru -> ビル)
-  if (COMMON_KATAKANA_MAP[trimmed]) {
+  if (Object.prototype.hasOwnProperty.call(COMMON_KATAKANA_MAP, trimmed)) {
     return COMMON_KATAKANA_MAP[trimmed];
   }
 

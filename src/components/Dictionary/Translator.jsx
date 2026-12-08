@@ -20,6 +20,8 @@ import { SpellSuggestionChip } from './SpellSuggestionChip';
 import { TranslationHistory } from './TranslationHistory';
 import '../../styles/sakura.css';
 
+const MAX_TRANSLATOR_INPUT_LENGTH = 1000;
+
 /**
  * Translator Component - Smart Container Quản lý Từ Điển & Dịch Thuật Đa Năng
  * Điều phối gọi Google Translate API, Fallback Offline, Nhận diện giọng nói STT và Web Speech TTS
@@ -93,11 +95,15 @@ export const Translator = ({ onBack }) => {
     return searchLocalDictionary(trimmed, 4);
   }, [sourceText]);
 
-  // Nhận diện xem người dùng có đang gõ Romaji khi ô nguồn đang là 'vi' không
+  // Chỉ gợi ý chuyển sang JA -> VI khi chuỗi khớp từ Romaji tiếng Nhật thực sự trong từ điển nội bộ
   const isRomajiMisplaced = useMemo(() => {
     if (sourceLang !== 'vi') return false;
     const trimmed = sourceText.trim();
-    return isProbablyRomaji(trimmed);
+    if (!trimmed) return false;
+    return (
+      Boolean(getExactWordByRomaji(trimmed)) ||
+      Object.prototype.hasOwnProperty.call(COMMON_KATAKANA_MAP, trimmed.toLowerCase())
+    );
   }, [sourceText, sourceLang]);
 
   /**
@@ -181,7 +187,7 @@ export const Translator = ({ onBack }) => {
    */
   const handleTranslate = useCallback(async (overrideText = null, overrideSourceLang = null, overrideTargetLang = null) => {
     const textToProcess = typeof overrideText === 'string' ? overrideText : sourceText;
-    const trimmed = textToProcess.trim();
+    const trimmed = textToProcess.trim().slice(0, MAX_TRANSLATOR_INPUT_LENGTH);
 
     if (debounceTimerRef.current) {
       clearTimeout(debounceTimerRef.current);
@@ -232,22 +238,11 @@ export const Translator = ({ onBack }) => {
     if (reqSourceLang === 'ja' && isRomaji) {
       if (exactLocalWord) {
         queryToSend = exactLocalWord.kanji || exactLocalWord.hiragana;
-      } else if (COMMON_KATAKANA_MAP[trimmed.toLowerCase()]) {
+      } else if (Object.prototype.hasOwnProperty.call(COMMON_KATAKANA_MAP, trimmed.toLowerCase())) {
         queryToSend = COMMON_KATAKANA_MAP[trimmed.toLowerCase()];
       } else {
         queryToSend = trimmed;
       }
-      setSourcePhonetic(`${trimmed} (${exactLocalWord?.hiragana || romajiToJapanese(trimmed)})`);
-    } else if (reqSourceLang === 'vi' && isRomaji) {
-      if (exactLocalWord) {
-        queryToSend = exactLocalWord.kanji || exactLocalWord.hiragana;
-      } else if (COMMON_KATAKANA_MAP[trimmed.toLowerCase()]) {
-        queryToSend = COMMON_KATAKANA_MAP[trimmed.toLowerCase()];
-      } else {
-        queryToSend = trimmed;
-      }
-      actualSourceLang = 'ja';
-      actualTargetLang = 'vi';
       setSourcePhonetic(`${trimmed} (${exactLocalWord?.hiragana || romajiToJapanese(trimmed)})`);
     }
 
@@ -324,14 +319,20 @@ export const Translator = ({ onBack }) => {
         if (mmRes.ok) {
           const mmData = await mmRes.json();
           if (signal.aborted || abortControllerRef.current !== controller) return;
-          if (mmData?.responseData?.translatedText) {
-            let cleanText = mmData.responseData.translatedText;
-            cleanText = cleanText
+          const mmStatus = Number(mmData?.responseStatus);
+          const rawTranslated = mmData?.responseData?.translatedText;
+          if (
+            mmStatus === 200 &&
+            typeof rawTranslated === 'string' &&
+            rawTranslated.trim() &&
+            !/^MYMEMORY WARNING/i.test(rawTranslated.trim())
+          ) {
+            const cleanText = rawTranslated
               .replace(/&quot;/g, '"')
               .replace(/&#39;/g, "'")
-              .replace(/&amp;/g, '&')
               .replace(/&lt;/g, '<')
-              .replace(/&gt;/g, '>');
+              .replace(/&gt;/g, '>')
+              .replace(/&amp;/g, '&');
             fullTranslatedText = cleanText;
           }
         }
@@ -363,18 +364,19 @@ export const Translator = ({ onBack }) => {
         (!isRomaji && levenshteinDistance(fullTranslatedText.toLowerCase().replace(/[^a-z]/g, ''), kanaToRomaji(trimmed).toLowerCase().replace(/[^a-z]/g, '')) <= 3)
       );
 
+    let usedOfflineFallback = false;
     if (isTranslitFailure) {
       const localMatches = searchLocalDictionary(trimmed, 1);
       if (localMatches.length > 0) {
         fullTranslatedText = localMatches[0].meaning;
-        setIsOfflineResult(true);
+        usedOfflineFallback = true;
       }
     }
 
     try {
       setTranslatedText(fullTranslatedText);
 
-      if (isRomaji) {
+      if (actualSourceLang === 'ja' && isRomaji) {
         const kanaReading = exactLocalWord?.hiragana || romajiToJapanese(trimmed);
         setSourcePhonetic(`${trimmed} (${kanaReading})`);
       } else {
@@ -382,7 +384,7 @@ export const Translator = ({ onBack }) => {
       }
 
       setTargetPhonetic(tgtTranslit);
-      setIsOfflineResult(false);
+      setIsOfflineResult(usedOfflineFallback);
       setErrorMessage(null);
 
       // Lưu vào lịch sử tra cứu
@@ -537,6 +539,11 @@ export const Translator = ({ onBack }) => {
     const prevSourcePhonetic = sourcePhonetic;
     const prevTargetPhonetic = targetPhonetic;
 
+    lastImmediateQueryRef.current = {
+      text: prevTargetText.trim(),
+      from: nextSourceLang,
+      to: nextTargetLang,
+    };
     setSourceText(prevTargetText);
     setTranslatedText(prevSourceText);
     setSourcePhonetic(prevTargetPhonetic);
@@ -672,6 +679,7 @@ export const Translator = ({ onBack }) => {
             sourceLang={sourceLang}
             targetLang={targetLang}
             sourcePhonetic={sourcePhonetic}
+            maxLength={MAX_TRANSLATOR_INPUT_LENGTH}
             isSwapping={isSwapping}
             isRomajiMisplaced={isRomajiMisplaced}
             isListening={isListening}

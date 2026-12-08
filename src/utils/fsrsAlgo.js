@@ -87,8 +87,22 @@ export const toLocalDateString = (dateInput) => {
     const trimmed = dateInput.trim();
     if (!trimmed) return null;
     if (DATE_ONLY_PATTERN.test(trimmed)) {
-      const parsed = new Date(`${trimmed}T00:00:00`);
-      return Number.isNaN(parsed.getTime()) ? null : formatLocalDate(parsed);
+      const [yStr, mStr, dStr] = trimmed.split('-');
+      const year = Number(yStr);
+      const month = Number(mStr);
+      const day = Number(dStr);
+      if (year < 1970 || year > 2100 || month < 1 || month > 12 || day < 1 || day > 31) {
+        return null;
+      }
+      const parsed = new Date(year, month - 1, day);
+      if (
+        parsed.getFullYear() !== year ||
+        parsed.getMonth() !== month - 1 ||
+        parsed.getDate() !== day
+      ) {
+        return null;
+      }
+      return formatLocalDate(parsed);
     }
     const parsed = new Date(trimmed);
     return Number.isNaN(parsed.getTime()) ? null : formatLocalDate(parsed);
@@ -113,6 +127,20 @@ export const getElapsedDays = (lastReviewInput, currentDateStr = getTodayDateStr
   if (!Number.isFinite(lastMs) || !Number.isFinite(currentMs)) return 0;
 
   return Math.max(0, Math.round((currentMs - lastMs) / MS_PER_DAY));
+};
+
+const resolveCardElapsedDays = (entry, referenceDateStr) => {
+  if (entry?.lastReviewedAt) {
+    return getElapsedDays(entry.lastReviewedAt, referenceDateStr);
+  }
+  const interval = Math.max(0, Math.round(Number(entry?.interval) || 0));
+  if (entry?.nextReviewDate && interval > 0) {
+    const inferredLastReview = shiftDateByDays(entry.nextReviewDate, -interval);
+    if (inferredLastReview) {
+      return getElapsedDays(inferredLastReview, referenceDateStr);
+    }
+  }
+  return 0;
 };
 
 /**
@@ -219,9 +247,7 @@ export const migrateSM2ToFSRS = (entry = {}, referenceDateStr = getTodayDateStri
   ) {
     const stability = round2(clamp(rawStab, MIN_STABILITY, MAX_STABILITY));
     const difficulty = round2(clamp(rawDiff, MIN_DIFFICULTY, MAX_DIFFICULTY));
-    const elapsed = safeEntry.lastReviewedAt
-      ? getElapsedDays(safeEntry.lastReviewedAt, referenceDateStr)
-      : 0;
+    const elapsed = resolveCardElapsedDays(safeEntry, referenceDateStr);
     const retrievability = calculateRetrievability(stability, elapsed);
     const state =
       typeof safeEntry.state === 'string' && safeEntry.state ? safeEntry.state : 'review';
@@ -273,15 +299,7 @@ export const migrateSM2ToFSRS = (entry = {}, referenceDateStr = getTodayDateStri
     ? Math.max(1, Math.round(Number(safeEntry.reps) || 1))
     : Math.max(1, Math.round(Number(safeEntry.reps) || repetition));
 
-  let elapsed = 0;
-  if (safeEntry.lastReviewedAt) {
-    elapsed = getElapsedDays(safeEntry.lastReviewedAt, referenceDateStr);
-  } else if (safeEntry.nextReviewDate && interval > 0) {
-    const inferredLastReview = shiftDateByDays(safeEntry.nextReviewDate, -interval);
-    elapsed = inferredLastReview
-      ? getElapsedDays(inferredLastReview, referenceDateStr)
-      : 0;
-  }
+  const elapsed = resolveCardElapsedDays(safeEntry, referenceDateStr);
 
   const retrievability = calculateRetrievability(stability, elapsed);
 
@@ -552,7 +570,10 @@ export const previewFSRSIntervals = (card = {}, nowDateStr = getTodayDateString(
  */
 export const isCardDue = (card, todayStr = getTodayDateString()) => {
   if (!card || !card.nextReviewDate) return true;
-  return card.nextReviewDate <= todayStr;
+  const dueDate = toLocalDateString(card.nextReviewDate);
+  if (!dueDate) return true;
+  const normToday = toLocalDateString(todayStr) || getTodayDateString();
+  return dueDate <= normToday;
 };
 
 /**
@@ -590,9 +611,7 @@ export const getCardMemorySnapshot = (card, nowDateStr = getTodayDateString()) =
     };
   }
 
-  const elapsedDays = migrated.lastReviewedAt
-    ? getElapsedDays(migrated.lastReviewedAt, nowDateStr)
-    : 0;
+  const elapsedDays = resolveCardElapsedDays(migrated, nowDateStr);
   const r = calculateRetrievability(migrated.stability, elapsedDays);
 
   return {

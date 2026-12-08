@@ -17,15 +17,40 @@ export const getTodayDateString = () => {
   return `${year}-${month}-${day}`;
 };
 
+const parseStrictLocalDate = (baseDateStr) => {
+  if (typeof baseDateStr === 'string') {
+    const trimmed = baseDateStr.trim();
+    const m = trimmed.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+    if (m) {
+      const year = Number(m[1]);
+      const month = Number(m[2]);
+      const day = Number(m[3]);
+      if (year >= 1970 && year <= 2100 && month >= 1 && month <= 12 && day >= 1 && day <= 31) {
+        const dt = new Date(year, month - 1, day);
+        if (dt.getFullYear() === year && dt.getMonth() === month - 1 && dt.getDate() === day) {
+          return dt;
+        }
+      }
+      return new Date();
+    }
+    if (trimmed) {
+      const parsed = new Date(trimmed);
+      if (!Number.isNaN(parsed.getTime())) {
+        return parsed;
+      }
+    }
+  }
+  return new Date();
+};
+
 /**
  * Cộng thêm số ngày vào một mốc ngày (YYYY-MM-DD) và trả về YYYY-MM-DD
  */
 export const addDaysToDate = (baseDateStr, days) => {
-  const parsed = baseDateStr
-    ? new Date(`${baseDateStr}T00:00:00`)
-    : new Date();
-  const base = Number.isNaN(parsed.getTime()) ? new Date() : parsed;
-  base.setDate(base.getDate() + Math.max(0, days));
+  const base = parseStrictLocalDate(baseDateStr);
+  const rawDays = Number(days);
+  const safeDays = Number.isFinite(rawDays) ? Math.max(0, Math.min(3650, Math.trunc(rawDays))) : 0;
+  base.setDate(base.getDate() + safeDays);
 
   const year = base.getFullYear();
   const month = String(base.getMonth() + 1).padStart(2, '0');

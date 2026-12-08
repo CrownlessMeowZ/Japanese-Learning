@@ -1,6 +1,11 @@
 import * as wanakana from 'wanakana';
 import { levenshteinDistance, removeVietnameseAccents } from './stringUtils.js';
-import { romajiToJapanese } from './romajiConverter.js';
+import { romajiToJapanese, expandMacronRomaji } from './romajiConverter.js';
+
+const normalizeFullWidthDigits = (str) => {
+  if (!str || typeof str !== 'string') return '';
+  return str.replace(/[０-９]/g, (ch) => String.fromCharCode(ch.charCodeAt(0) - 0xfee0));
+};
 
 /**
  * Làm sạch chuỗi cơ bản trước khi so khớp:
@@ -10,7 +15,7 @@ import { romajiToJapanese } from './romajiConverter.js';
  */
 const cleanText = (str) => {
   if (!str || typeof str !== 'string') return '';
-  return str
+  return normalizeFullWidthDigits(str)
     .replace(/[\s。、！？!?・…「」『』（）()\-–—_~〜～:;,.]/g, '')
     .trim()
     .toLowerCase();
@@ -28,6 +33,10 @@ const getValidJapaneseAnswers = (target) => {
   const validSet = new Set();
   if (!target) return validSet;
 
+  const addValid = (val) => {
+    if (val) validSet.add(val);
+  };
+
   const rawCandidates = [
     target.kanji,
     target.hiragana,
@@ -36,28 +45,34 @@ const getValidJapaneseAnswers = (target) => {
     target.japanese_text
   ].filter(Boolean);
 
-  // Mở rộng các biến thể có ngoặc đơn: ví dụ "(お)名前" -> ["(お)名前", "お名前", "名前"]
+  // Mở rộng các biến thể tách "/" và ngoặc đơn: ví dụ "私 / ぼく", "(お)名前" -> ["お名前", "名前"]
   const expandedCandidates = [];
   rawCandidates.forEach((raw) => {
-    const cleaned = raw.replace(/[~～...…]/g, '').trim();
-    expandedCandidates.push(cleaned);
-    if (cleaned.includes('(') || cleaned.includes('（')) {
-      const withPrefix = cleaned.replace(/[()（）]/g, '');
-      const withoutPrefix = cleaned.replace(/\([^)]*\)|（[^）]*）/g, '');
-      if (withPrefix) expandedCandidates.push(withPrefix);
-      if (withoutPrefix) expandedCandidates.push(withoutPrefix);
-    }
+    const baseParts = String(raw)
+      .split(/[/／]+/)
+      .map((s) => normalizeFullWidthDigits(s).replace(/[~～...…]/g, '').trim())
+      .filter(Boolean);
+
+    baseParts.forEach((cleaned) => {
+      expandedCandidates.push(cleaned);
+      if (cleaned.includes('(') || cleaned.includes('（')) {
+        const withPrefix = cleaned.replace(/[()（）]/g, '');
+        const withoutPrefix = cleaned.replace(/\([^)]*\)|（[^）]*）/g, '');
+        if (withPrefix) expandedCandidates.push(withPrefix);
+        if (withoutPrefix) expandedCandidates.push(withoutPrefix);
+      }
+    });
   });
 
   expandedCandidates.forEach((cand) => {
-    validSet.add(cand);
-    validSet.add(cleanText(cand));
+    addValid(cand);
+    addValid(cleanText(cand));
 
     // 1. Chuyển sang Hiragana qua WanaKana
     try {
       const asKana = wanakana.toKana(cand);
-      validSet.add(asKana);
-      validSet.add(cleanText(asKana));
+      addValid(asKana);
+      addValid(cleanText(asKana));
     } catch {
       // Bỏ qua nếu lỗi parse
     }
@@ -65,8 +80,8 @@ const getValidJapaneseAnswers = (target) => {
     // 2. Chuyển sang Katakana qua WanaKana
     try {
       const asKata = wanakana.toKatakana(cand);
-      validSet.add(asKata);
-      validSet.add(cleanText(asKata));
+      addValid(asKata);
+      addValid(cleanText(asKata));
     } catch {
       // Bỏ qua nếu lỗi parse
     }
@@ -74,11 +89,11 @@ const getValidJapaneseAnswers = (target) => {
     // 3. Chuyển sang Romaji qua WanaKana
     try {
       const asRomaji = wanakana.toRomaji(cand).toLowerCase();
-      validSet.add(asRomaji);
-      validSet.add(cleanText(asRomaji));
+      addValid(asRomaji);
+      addValid(cleanText(asRomaji));
       // Hỗ trợ trường âm dạng dấu gạch ngang (koohii -> ko-hi-, biiru -> bi-ru)
       const hyphenated = asRomaji.replace(/([aeiou])\1/g, '$1-');
-      validSet.add(hyphenated);
+      addValid(hyphenated);
       // Lưu ý: Không add cleanText(hyphenated) vì sẽ biến "bi-ru" thành "biru" gây nhận diện nhầm Bia với Tòa nhà!
     } catch {
       // Bỏ qua nếu lỗi parse
@@ -153,6 +168,8 @@ const normalizeViOrthography = (str) => {
     .replace(/(^|\s)quí(?=\s|$)/g, '$1quý')
     .replace(/(^|\s)kì(?=\s|$)/g, '$1kỳ')
     .replace(/\s+/g, ' ')
+    .trim()
+    .replace(/^[.,!?;:…"'“”‘’()（）\-–—]+|[.,!?;:…"'“”‘’()（）\-–—]+$/g, '')
     .trim();
 };
 
@@ -492,10 +509,15 @@ const matchNearSynonym = (target, inputNorm, inputNoAccent) => {
   return null;
 };
 
+const VI_NEGATION_RE =
+  /(?:^|\s)(?:không|khong|chưa|chua|chẳng|chang|đừng|dung|chớ|cho)(?=\s|$)/i;
+
+const hasVietnameseNegation = (str) => VI_NEGATION_RE.test(str);
+
 /**
  * So khớp nghĩa tiếng Việt an toàn:
- * - Chặn việc gõ 1-2 chữ cái (vd: "a", "nh") ăn điểm do .includes()
- * - Chỉ cho phép khớp trọn vẹn nguyên nghĩa hoặc cụm từ đủ dài (>= 2 từ và >= 5 ký tự) theo ranh giới khoảng trắng
+ * - Chặn phủ định ngược nghĩa ("không khỏe mạnh" không thể ăn điểm cho "khỏe mạnh")
+ * - Chỉ cho phép khớp trọn vẹn nguyên nghĩa hoặc input ngắn gọn nằm trọn trong nghĩa gốc dài (>= 2 từ và >= 5 ký tự)
  * @param {string} ans
  * @param {string} input
  * @returns {boolean}
@@ -505,14 +527,18 @@ const matchesVietnameseMeaning = (ans, input) => {
   const normInput = input.replace(/\s+/g, ' ').trim();
   if (!normAns || !normInput) return false;
 
+  if (hasVietnameseNegation(normAns) !== hasVietnameseNegation(normInput)) {
+    return false;
+  }
+
   if (normAns === normInput) return true;
 
-  const shorter = normAns.length <= normInput.length ? normAns : normInput;
-  const longer = normAns.length <= normInput.length ? normInput : normAns;
-  const shorterWords = shorter.split(' ');
-  if (shorterWords.length < 2 || shorter.length < 5) return false;
+  const inputWords = normInput.split(' ');
+  if (inputWords.length < 2 || normInput.length < 5 || normInput.length >= normAns.length) {
+    return false;
+  }
 
-  return ` ${longer} `.includes(` ${shorter} `);
+  return ` ${normAns} `.includes(` ${normInput} `);
 };
 
 /**
@@ -535,7 +561,8 @@ export const verifyTypedAnswer = ({ userInput, target, direction = 'to_ja' }) =>
   }
 
   const rawInput = userInput.trim();
-  const cleanedInput = cleanText(rawInput);
+  const normalizedRawInput = normalizeFullWidthDigits(rawInput);
+  const cleanedInput = cleanText(normalizedRawInput);
 
   // --- TRƯỜNG HỢP 1: GÕ TIẾNG NHẬT (Hiragana / Katakana / Romaji / Kanji) ---
   if (direction === 'to_ja') {
@@ -544,8 +571,17 @@ export const verifyTypedAnswer = ({ userInput, target, direction = 'to_ja' }) =>
       ? `${target.kanji} (${target.hiragana})`
       : target.hiragana || target.kanji || '';
 
+    if (!cleanedInput) {
+      return {
+        isCorrect: false,
+        feedback: `✗ Chưa chính xác.`,
+        expectedAnswer: expected,
+        isFuzzyMatch: false
+      };
+    }
+
     // 1. So khớp trực tiếp chuỗi đã làm sạch
-    if (validAnswers.has(cleanedInput) || validAnswers.has(rawInput)) {
+    if (validAnswers.has(cleanedInput) || validAnswers.has(normalizedRawInput)) {
       return {
         isCorrect: true,
         feedback: '✓ Chính xác hoàn hảo!',
@@ -555,8 +591,11 @@ export const verifyTypedAnswer = ({ userInput, target, direction = 'to_ja' }) =>
     }
 
     // 2. Thử chuyển đổi input sang Kana bằng WanaKana
-    const inputAsKana = cleanText(wanakana.toKana(rawInput));
-    if (validAnswers.has(inputAsKana) || validAnswers.has(wanakana.toKana(rawInput))) {
+    const inputAsKana = cleanText(wanakana.toKana(normalizedRawInput));
+    if (
+      (inputAsKana && validAnswers.has(inputAsKana)) ||
+      validAnswers.has(wanakana.toKana(normalizedRawInput))
+    ) {
       return {
         isCorrect: true,
         feedback: '✓ Chính xác hoàn hảo!',
@@ -566,9 +605,9 @@ export const verifyTypedAnswer = ({ userInput, target, direction = 'to_ja' }) =>
     }
 
     // 2.5 Thử chuyển đổi input sang Katakana bằng WanaKana (hỗ trợ ko-hi- -> コーヒー, bi-ru -> ビール)
-    const inputAsKataRaw = wanakana.toKatakana(rawInput);
+    const inputAsKataRaw = wanakana.toKatakana(normalizedRawInput);
     const inputAsKata = cleanText(inputAsKataRaw);
-    if (validAnswers.has(inputAsKata) || validAnswers.has(inputAsKataRaw)) {
+    if ((inputAsKata && validAnswers.has(inputAsKata)) || validAnswers.has(inputAsKataRaw)) {
       return {
         isCorrect: true,
         feedback: '✓ Chính xác hoàn hảo!',
@@ -578,8 +617,8 @@ export const verifyTypedAnswer = ({ userInput, target, direction = 'to_ja' }) =>
     }
 
     // 3. Thử chuyển đổi input sang Romaji bằng WanaKana
-    const inputAsRomaji = cleanText(wanakana.toRomaji(rawInput));
-    if (validAnswers.has(inputAsRomaji)) {
+    const inputAsRomaji = cleanText(wanakana.toRomaji(normalizedRawInput));
+    if (inputAsRomaji && validAnswers.has(inputAsRomaji)) {
       return {
         isCorrect: true,
         feedback: '✓ Chính xác hoàn hảo!',
@@ -588,34 +627,36 @@ export const verifyTypedAnswer = ({ userInput, target, direction = 'to_ja' }) =>
       };
     }
 
-    // 3.5 Thử chuyển đổi Romaji có trường âm macron (ō, ī, ū) qua từ điển Katakana thông dụng
-    const inputAsCommonJa = romajiToJapanese(rawInput);
-    if (inputAsCommonJa && (validAnswers.has(inputAsCommonJa) || validAnswers.has(cleanText(inputAsCommonJa)))) {
-      return {
-        isCorrect: true,
-        feedback: '✓ Chính xác hoàn hảo!',
-        expectedAnswer: expected,
-        isFuzzyMatch: false
-      };
-    }
-
-    // 4. Dung sai Levenshtein nhẹ (từ dài >= 6 kana, cùng dạng chữ số, cho phép nhầm tối đa 1 ký tự)
-    const targetHira = cleanText(wanakana.toHiragana(target.hiragana || target.kanji || ''));
-    const inputHira = cleanText(wanakana.toHiragana(inputAsKana));
+    // 3.5 Thử chuyển đổi Romaji trường âm (Katakana thông dụng & macron ā ī ū ē ō)
+    const inputAsCommonJa = romajiToJapanese(normalizedRawInput);
     if (
-      targetHira.length >= 6 &&
-      inputHira.length >= 5 &&
-      Math.abs(targetHira.length - inputHira.length) <= 1 &&
-      !/\d/.test(targetHira) &&
-      !/\d/.test(inputHira)
+      inputAsCommonJa &&
+      (validAnswers.has(inputAsCommonJa) || validAnswers.has(cleanText(inputAsCommonJa)))
     ) {
-      const dist = levenshteinDistance(inputHira, targetHira);
-      if (dist <= 1) {
+      return {
+        isCorrect: true,
+        feedback: '✓ Chính xác hoàn hảo!',
+        expectedAnswer: expected,
+        isFuzzyMatch: false
+      };
+    }
+
+    const macronVariants = expandMacronRomaji(normalizedRawInput);
+    for (const variant of macronVariants) {
+      const candidates = [
+        wanakana.toKatakana(variant),
+        wanakana.toKana(variant),
+      ];
+      if (
+        candidates.some(
+          (cand) => cand && (validAnswers.has(cand) || validAnswers.has(cleanText(cand)))
+        )
+      ) {
         return {
           isCorrect: true,
-          feedback: `✓ Gần như hoàn hảo! (Chính xác nhất là: ${expected})`,
+          feedback: '✓ Chính xác hoàn hảo!',
           expectedAnswer: expected,
-          isFuzzyMatch: true
+          isFuzzyMatch: false
         };
       }
     }
@@ -633,6 +674,15 @@ export const verifyTypedAnswer = ({ userInput, target, direction = 'to_ja' }) =>
   const inputLower = normalizeViOrthography(rawInput);
   const inputNoAccent = removeVietnameseAccents(inputLower);
   const expectedVi = healVietnameseOcrText(target.meaning || target.meaning_vi || target.vietnamese || '');
+
+  if (!inputLower) {
+    return {
+      isCorrect: false,
+      feedback: `✗ Chưa chính xác.`,
+      expectedAnswer: expectedVi,
+      isFuzzyMatch: false
+    };
+  }
 
   // 1. So khớp có dấu
   const directMatch = accented.some((ans) => matchesVietnameseMeaning(ans, inputLower));
@@ -667,11 +717,13 @@ export const verifyTypedAnswer = ({ userInput, target, direction = 'to_ja' }) =>
     };
   }
 
-  // 4. So khớp Levenshtein trên tiếng Việt không dấu nếu độ dài >= 6 ký tự (và khớp chữ số)
+  // 4. So khớp Levenshtein trên tiếng Việt không dấu nếu độ dài >= 6 ký tự (và khớp chữ số & cực tính phủ định)
   const inputDigits = extractDigits(inputNoAccent);
+  const inputHasNeg = hasVietnameseNegation(inputNoAccent);
   for (const ans of unaccented) {
     if (ans.length >= 6 && inputNoAccent.length >= 5) {
       if (extractDigits(ans) !== inputDigits) continue;
+      if (hasVietnameseNegation(ans) !== inputHasNeg) continue;
       const dist = levenshteinDistance(inputNoAccent, ans);
       if (dist <= 1) {
         return {

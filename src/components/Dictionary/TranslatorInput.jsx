@@ -19,6 +19,7 @@ export const TranslatorInput = ({
   onClear,
   onSpeak,
   onToggleListening,
+  maxLength = 1000,
   children,
 }) => {
   return (
@@ -78,7 +79,8 @@ export const TranslatorInput = ({
             : 'Nhập tiếng Việt hoặc từ khóa cần dịch...'
         }
         value={sourceText}
-        onChange={(e) => onSourceTextChange(e.target.value)}
+        maxLength={maxLength}
+        onChange={(e) => onSourceTextChange(e.target.value.slice(0, maxLength))}
         onKeyDown={(e) => {
           if (e.key === 'Enter' && !e.shiftKey) {
             e.preventDefault();
@@ -127,7 +129,7 @@ export const TranslatorInput = ({
           )}
         </div>
 
-        <span style={styles.charCount}>{sourceText.length} ký tự</span>
+        <span style={styles.charCount}>{sourceText.length}/{maxLength} ký tự</span>
       </div>
     </div>
   );
