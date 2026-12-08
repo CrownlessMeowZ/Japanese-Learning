@@ -105,7 +105,7 @@ export const QuizConfigView = ({
               className={`quiz-mode-pill ${quizMode === 'ja_to_vi' ? 'active' : ''}`}
               onClick={() => setQuizMode('ja_to_vi')}
             >
-              🔄 🇯🇵 ➔ 🇻🇳 {questionFormat === 'typing' ? 'Gõ Nghĩa Tiếng Việt' : 'Từ sang Nghĩa'}
+              🇯🇵 ➔ 🇻🇳 {questionFormat === 'typing' ? 'Gõ Nghĩa Tiếng Việt' : 'Từ sang Nghĩa'}
             </button>
             {questionFormat === 'choice' && (
               <button
@@ -213,15 +213,17 @@ export const QuizConfigView = ({
       <div style={quizStyles.sectionBox}>
         <div style={quizStyles.sectionHeader}>
           <span>⚡ Số lượng câu hỏi:</span>
-          <label style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '0.85rem', cursor: 'pointer', color: '#4a5568' }}>
-            <input
-              type="checkbox"
-              checked={autoPlayAudio}
-              onChange={(e) => setAutoPlayAudio(e.target.checked)}
-              style={{ accentColor: '#e91e8c', cursor: 'pointer' }}
-            />
-            🔊 Tự động phát âm
-          </label>
+          {questionFormat !== 'dictation' && quizMode === 'ja_to_vi' && (
+            <label style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '0.85rem', cursor: 'pointer', color: '#4a5568' }}>
+              <input
+                type="checkbox"
+                checked={autoPlayAudio}
+                onChange={(e) => setAutoPlayAudio(e.target.checked)}
+                style={{ accentColor: '#e91e8c', cursor: 'pointer' }}
+              />
+              🔊 Tự động phát âm
+            </label>
+          )}
         </div>
         <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
           {[10, 20, 30].map((count) => (

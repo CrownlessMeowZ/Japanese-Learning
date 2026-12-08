@@ -17,8 +17,8 @@ const convertImeText = (raw, mode, isIme = true) => {
  * QuizTypingInput Component - Bước 4: Module Luyện Gõ Từ Vựng & Chép Chính Tả
  * 
  * Tính năng chính:
- * 1. Bộ gõ thông minh WanaKana (âm tiết rớt tự động: watashi -> わたし, ko-hi- -> コーヒー)
- * 2. Thanh chuyển đổi chế độ gõ tức thì: [あ Hiragana] | [ア Katakana] | [ABC Romaji] | [VI Tiếng Việt]
+ * 1. Bộ gõ thông minh WanaKana (chuyển Romaji sang Kana tự động: watashi -> わたし, ko-hi- -> コーヒー)
+ * 2. Thanh điều khiển theo chiều câu hỏi: chiều to_ja ([あ Hiragana] | [ア Katakana] | [ABC Romaji]); chiều to_vi nhập trực tiếp tiếng Việt
  * 3. Chấp nhận đáp án linh hoạt (Kanji, Kana, Romaji, tiếng Việt có/không dấu)
  * 4. Hệ thống gợi ý nhiều cấp độ (💡 Gợi ý chữ đầu, số lượng ký tự)
  * 5. Điều khiển phím Enter 2 nấc: Nhấn lần 1 = Kiểm tra, Nhấn lần 2 = Sang câu kế
@@ -175,72 +175,69 @@ export const QuizTypingInput = ({
         border: '1px solid #e2e8f0'
       }}>
         <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '6px' }}>
-          <span style={{ fontSize: '0.82rem', color: '#64748b', fontWeight: '700' }}>
-            Bộ gõ:
-          </span>
-          <button
-            type="button"
-            className={`quiz-mode-pill ${inputMode === 'hiragana' ? 'active' : ''}`}
-            onClick={() => {
-              setInputMode('hiragana');
-              if (inputRef.current) inputRef.current.focus();
-            }}
-            style={{ padding: '4px 10px', fontSize: '0.8rem', borderRadius: '10px' }}
-          >
-            あ Hiragana
-          </button>
-          <button
-            type="button"
-            className={`quiz-mode-pill ${inputMode === 'katakana' ? 'active' : ''}`}
-            onClick={() => {
-              setInputMode('katakana');
-              if (inputRef.current) inputRef.current.focus();
-            }}
-            style={{ padding: '4px 10px', fontSize: '0.8rem', borderRadius: '10px' }}
-          >
-            ア Katakana
-          </button>
-          <button
-            type="button"
-            className={`quiz-mode-pill ${inputMode === 'romaji' ? 'active' : ''}`}
-            onClick={() => {
-              setInputMode('romaji');
-              if (inputRef.current) inputRef.current.focus();
-            }}
-            style={{ padding: '4px 10px', fontSize: '0.8rem', borderRadius: '10px' }}
-          >
-            ABC Romaji
-          </button>
-          <button
-            type="button"
-            className={`quiz-mode-pill ${inputMode === 'vietnamese' ? 'active' : ''}`}
-            onClick={() => {
-              setInputMode('vietnamese');
-              if (inputRef.current) inputRef.current.focus();
-            }}
-            style={{ padding: '4px 10px', fontSize: '0.8rem', borderRadius: '10px' }}
-          >
-            🇻🇳 Tiếng Việt
-          </button>
-          {!isAnswered && direction === 'to_ja' && inputMode === 'katakana' && (
-            <button
-              type="button"
-              onMouseDown={(e) => e.preventDefault()}
-              onClick={handleInsertLongVowel}
-              title="Chèn dấu trường âm Katakana (ー) — hoặc gõ dấu - trên bàn phím"
-              style={{
-                padding: '4px 10px',
-                fontSize: '0.8rem',
-                fontWeight: '700',
-                borderRadius: '10px',
-                border: '1px solid #cbd5e1',
-                backgroundColor: '#ffffff',
-                color: '#334155',
-                cursor: 'pointer',
-              }}
-            >
-              ー Trường âm
-            </button>
+          {direction === 'to_ja' ? (
+            <>
+              <span style={{ fontSize: '0.82rem', color: '#64748b', fontWeight: '700' }}>
+                Bộ gõ:
+              </span>
+              <button
+                type="button"
+                className={`quiz-mode-pill ${inputMode === 'hiragana' ? 'active' : ''}`}
+                onClick={() => {
+                  setInputMode('hiragana');
+                  if (inputRef.current) inputRef.current.focus();
+                }}
+                style={{ padding: '4px 10px', fontSize: '0.8rem', borderRadius: '10px' }}
+              >
+                あ Hiragana
+              </button>
+              <button
+                type="button"
+                className={`quiz-mode-pill ${inputMode === 'katakana' ? 'active' : ''}`}
+                onClick={() => {
+                  setInputMode('katakana');
+                  if (inputRef.current) inputRef.current.focus();
+                }}
+                style={{ padding: '4px 10px', fontSize: '0.8rem', borderRadius: '10px' }}
+              >
+                ア Katakana
+              </button>
+              <button
+                type="button"
+                className={`quiz-mode-pill ${inputMode === 'romaji' ? 'active' : ''}`}
+                onClick={() => {
+                  setInputMode('romaji');
+                  if (inputRef.current) inputRef.current.focus();
+                }}
+                style={{ padding: '4px 10px', fontSize: '0.8rem', borderRadius: '10px' }}
+              >
+                ABC Romaji
+              </button>
+              {!isAnswered && inputMode === 'katakana' && (
+                <button
+                  type="button"
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={handleInsertLongVowel}
+                  title="Chèn dấu trường âm Katakana (ー) — hoặc gõ dấu - trên bàn phím"
+                  style={{
+                    padding: '4px 10px',
+                    fontSize: '0.8rem',
+                    fontWeight: '700',
+                    borderRadius: '10px',
+                    border: '1px solid #cbd5e1',
+                    backgroundColor: '#ffffff',
+                    color: '#334155',
+                    cursor: 'pointer',
+                  }}
+                >
+                  ー Trường âm
+                </button>
+              )}
+            </>
+          ) : (
+            <span style={{ fontSize: '0.82rem', color: '#64748b', fontWeight: '600' }}>
+              🇻🇳 Nhập nghĩa tiếng Việt (có dấu hoặc không dấu)
+            </span>
           )}
         </div>
 
@@ -330,7 +327,7 @@ export const QuizTypingInput = ({
         <input
           ref={inputRef}
           type="text"
-          lang={direction === 'to_ja' && inputMode !== 'vietnamese' ? 'ja' : 'vi'}
+          lang={direction === 'to_ja' ? 'ja' : 'vi'}
           value={inputVal}
           onChange={handleInputChange}
           onKeyDown={handleKeyDown}
@@ -339,10 +336,10 @@ export const QuizTypingInput = ({
             direction === 'to_vi'
               ? 'Nhập nghĩa tiếng Việt (ví dụ: tôi, đất nước...)'
               : inputMode === 'katakana'
-              ? 'Gõ Romaji để rớt Katakana (ví dụ: ko-hi- -> コーヒー)'
+              ? 'Gõ Romaji để chuyển sang Katakana (vd: ko-hi- ➔ コーヒー)'
               : inputMode === 'romaji'
-              ? 'Gõ trực tiếp Romaji (ví dụ: watashi)'
-              : 'Gõ Romaji để rớt Hiragana (ví dụ: watashi -> わたし)'
+              ? 'Gõ trực tiếp Romaji (vd: watashi)'
+              : 'Gõ Romaji để chuyển sang Hiragana (vd: watashi ➔ わたし)'
           }
           style={{
             width: '100%',

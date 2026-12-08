@@ -106,6 +106,10 @@ export const QuizScreen = ({ lessonId = 1, onBack }) => {
     return item.audio_url || item.hiragana || item.kanji || item.japanese || '';
   }, []);
 
+  // Tốc độ phát âm hiệu lực (chỉ áp dụng tốc độ tùy chọn ở Dictation / Listening)
+  const effectiveAudioSpeed =
+    questionFormat === 'dictation' || quizMode === 'listening' ? audioSpeed : 1.0;
+
   // --- AUDIO AUTO-PLAY KHI SANG CÂU MỚI ---
   useEffect(() => {
     if (status === QUIZ_STATUS.PLAYING && currentQuestion) {
@@ -117,12 +121,12 @@ export const QuizScreen = ({ lessonId = 1, onBack }) => {
         (autoPlayAudio && quizMode !== 'vi_to_ja');
       if (sound && shouldAutoPlay) {
         const timer = setTimeout(() => {
-          playAudio(sound, audioSpeed);
+          playAudio(sound, effectiveAudioSpeed);
         }, 180);
         return () => clearTimeout(timer);
       }
     }
-  }, [status, currentIndex, currentQuestion, quizMode, questionFormat, autoPlayAudio, playAudio, getAudioTarget, audioSpeed]);
+  }, [status, currentIndex, currentQuestion, quizMode, questionFormat, autoPlayAudio, playAudio, getAudioTarget, effectiveAudioSpeed]);
 
   // --- BẮT ĐẦU PHIÊN ÔN TẬP ---
   const handleStartSession = useCallback((forceAll = false) => {
@@ -167,7 +171,7 @@ export const QuizScreen = ({ lessonId = 1, onBack }) => {
     // Phát âm thanh củng cố thính giác
     const soundTarget = getAudioTarget(target);
     if (soundTarget) {
-      playAudio(soundTarget, audioSpeed);
+      playAudio(soundTarget, effectiveAudioSpeed);
     }
   };
 
@@ -195,9 +199,9 @@ export const QuizScreen = ({ lessonId = 1, onBack }) => {
 
     const soundTarget = getAudioTarget(target);
     if (soundTarget) {
-      playAudio(soundTarget, audioSpeed);
+      playAudio(soundTarget, effectiveAudioSpeed);
     }
-  }, [selectedAnswer, handleAnswer, currentQuestion, reviewItem, getAudioTarget, playAudio, audioSpeed]);
+  }, [selectedAnswer, handleAnswer, currentQuestion, reviewItem, getAudioTarget, playAudio, effectiveAudioSpeed]);
 
   // --- THỬ THÁCH LẠI CÁC TỪ LÀM SAI (TARGETED RETRY) ---
   const handleRetryMistakes = useCallback(() => {
@@ -269,7 +273,7 @@ export const QuizScreen = ({ lessonId = 1, onBack }) => {
                 {questionFormat === 'dictation' && '✍️ Nghe Chép Chính Tả'}
                 {questionFormat === 'typing' && (quizMode === 'vi_to_ja' ? '⌨️ Gõ Tiếng Nhật' : '⌨️ Gõ Tiếng Việt')}
                 {questionFormat === 'choice' && quizMode === 'vi_to_ja' && '🇻🇳 ➔ 🇯🇵 Nghĩa sang Từ'}
-                {questionFormat === 'choice' && quizMode === 'ja_to_vi' && '🔄 🇯🇵 ➔ 🇻🇳 Từ sang Nghĩa'}
+                {questionFormat === 'choice' && quizMode === 'ja_to_vi' && '🇯🇵 ➔ 🇻🇳 Từ sang Nghĩa'}
                 {questionFormat === 'choice' && quizMode === 'listening' && '🎧 Luyện Nghe'}
               </span>
             </div>
@@ -284,7 +288,7 @@ export const QuizScreen = ({ lessonId = 1, onBack }) => {
               currentQuestion={currentQuestion}
               selectedAnswer={selectedAnswer}
               quizMode={quizMode}
-              audioSpeed={audioSpeed}
+              audioSpeed={effectiveAudioSpeed}
               onSelectOption={onSelectOption}
               onNextQuestion={nextQuestion}
               onPlayAudio={playAudio}
@@ -299,7 +303,7 @@ export const QuizScreen = ({ lessonId = 1, onBack }) => {
               quizMode={quizMode}
               selectedAnswer={selectedAnswer}
               currentIndex={currentIndex}
-              audioSpeed={audioSpeed}
+              audioSpeed={effectiveAudioSpeed}
               setAudioSpeed={setAudioSpeed}
               onCheckTypedAnswer={onCheckTypedAnswer}
               onNextQuestion={nextQuestion}
