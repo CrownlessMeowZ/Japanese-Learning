@@ -47,7 +47,7 @@ export const QuizScreen = ({ lessonId = 1, onBack }) => {
   // 2. Chiều câu hỏi: 'vi_to_ja' | 'ja_to_vi' | 'listening'
   const [quizMode, setQuizMode] = useState('vi_to_ja');
 
-  // 3. Tốc độ phát âm thanh (0.75x, 1.0x, 1.25x)
+  // 3. Tốc độ phát âm thanh (0.5x, 1.0x)
   const [audioSpeed, setAudioSpeed] = useState(1.0);
 
   // 4. Phạm vi bài học: 'current' | '1-3' | '1-5' | '1-10' | 'all' | number (1..15)

@@ -299,7 +299,7 @@ export const QuizTypingInput = ({
           <span style={{ fontSize: '0.84rem', color: '#be185d', fontWeight: '700' }}>
             🎧 Tốc độ đọc:
           </span>
-          {[0.75, 1.0, 1.25].map((spd) => (
+          {[0.5, 1.0].map((spd) => (
             <button
               key={`spd-${spd}`}
               type="button"
@@ -316,7 +316,7 @@ export const QuizTypingInput = ({
                 transition: 'all 0.2s'
               }}
             >
-              {spd}x {spd === 0.75 ? '(Chậm)' : spd === 1.0 ? '(Chuẩn)' : '(Nhanh)'}
+              {spd}x {spd === 0.5 ? '(Chậm)' : '(Chuẩn)'}
             </button>
           ))}
         </div>

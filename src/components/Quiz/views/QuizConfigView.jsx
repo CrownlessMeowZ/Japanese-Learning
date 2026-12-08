@@ -127,14 +127,14 @@ export const QuizConfigView = ({
             <span>🎧 Tốc độ phát âm mẫu:</span>
           </div>
           <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
-            {[0.75, 1.0, 1.25].map((spd) => (
+            {[0.5, 1.0].map((spd) => (
               <button
                 key={`idle-spd-${spd}`}
                 type="button"
                 className={`quiz-mode-pill ${audioSpeed === spd ? 'active' : ''}`}
                 onClick={() => setAudioSpeed(spd)}
               >
-                {spd}x {spd === 0.75 ? '(Chậm rõ)' : spd === 1.0 ? '(Chuẩn)' : '(Nâng cao)'}
+                {spd}x {spd === 0.5 ? '(Chậm rõ)' : '(Chuẩn)'}
               </button>
             ))}
           </div>
