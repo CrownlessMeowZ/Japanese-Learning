@@ -31,3 +31,19 @@ dist-ssr
 
 # Graphify local knowledge graph
 graphify-out/
+
+# Python artifacts & virtual environments
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+
+# OS metadata (Windows)
+Thumbs.db
+Desktop.ini
+
+# Deploy, test & build caches
+.vercel/
+coverage/
+*.tsbuildinfo
