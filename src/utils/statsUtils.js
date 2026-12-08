@@ -407,7 +407,11 @@ export function getLessonsBreakdown(learnedItems = {}) {
         w.kanji,
         w.hiragana,
       ].filter(Boolean);
-      if (candidates.some((key) => Boolean(learnedItems[key]))) {
+      if (
+        candidates.some(
+          (key) => Object.prototype.hasOwnProperty.call(learnedItems, key) && Boolean(learnedItems[key])
+        )
+      ) {
         vocabLearned++;
       }
     }
@@ -421,7 +425,11 @@ export function getLessonsBreakdown(learnedItems = {}) {
         `grammar_L${lsId}_${g.title}`,
         g.title,
       ].filter(Boolean);
-      if (candidates.some((key) => Boolean(learnedItems[key]))) {
+      if (
+        candidates.some(
+          (key) => Object.prototype.hasOwnProperty.call(learnedItems, key) && Boolean(learnedItems[key])
+        )
+      ) {
         grammarLearned++;
       }
     }

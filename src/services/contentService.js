@@ -39,7 +39,7 @@ const buildNormalizedStore = () => {
   const allGrammar = [];
   const allKaiwa = [];
   const kanjiList = [];
-  const kanjiCharToId = {};
+  const kanjiCharToId = Object.create(null);
   const lookupMap = new Map();
 
   // 1. Chuẩn hóa Từ vựng (L01_V001...)

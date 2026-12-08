@@ -9,6 +9,13 @@
  * - Kaiwa:   L01_K01   (từ k1-1, L1_K1, L01_K01)
  */
 
+const FORBIDDEN_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
+
+export const isForbiddenKey = (key) => typeof key === 'string' && FORBIDDEN_KEYS.has(key);
+
+const hasOwnKey = (obj, key) =>
+  Boolean(obj) && typeof obj === 'object' && !isForbiddenKey(key) && Object.prototype.hasOwnProperty.call(obj, key);
+
 const pad2 = (n) => String(Math.max(0, parseInt(n, 10) || 0)).padStart(2, '0');
 const pad3 = (n) => String(Math.max(0, parseInt(n, 10) || 0)).padStart(3, '0');
 
@@ -49,7 +56,7 @@ export const toCanonicalGrammarId = (rawId, fallbackLesson = null, fallbackIndex
 export const toCanonicalKanjiId = (rawId, charToIdMap = null, fallbackIndex = null) => {
   if (rawId !== undefined && rawId !== null && rawId !== '') {
     const str = String(rawId).trim();
-    if (charToIdMap && charToIdMap[str]) {
+    if (hasOwnKey(charToIdMap, str) && charToIdMap[str]) {
       return charToIdMap[str];
     }
     const km = str.match(/^K_?(\d+)$/i);
@@ -120,7 +127,7 @@ export const toCanonicalId = (rawId, type = null, options = {}) => {
   if (type === 'kanji') return toCanonicalKanjiId(str, charToIdMap, index);
   if (type === 'kaiwa') return toCanonicalKaiwaId(str, lessonId, index);
 
-  if (charToIdMap && charToIdMap[str]) return charToIdMap[str];
+  if (hasOwnKey(charToIdMap, str) && charToIdMap[str]) return charToIdMap[str];
   if (/^(?:L\d+_G\d+|grammar_L\d+_\d+)$/i.test(str)) return toCanonicalGrammarId(str);
   if (/^(?:k\d+-\d+|L\d+_K\d+)$/i.test(str)) return toCanonicalKaiwaId(str);
   if (/^L\d+_V?\d+$/i.test(str)) return toCanonicalVocabId(str);

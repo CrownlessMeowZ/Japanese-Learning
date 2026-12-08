@@ -44,9 +44,20 @@ export function loadHighscoresFromStorage() {
 }
 
 export function getHighscoreItem(highscores, difficulty, key) {
+  if (!highscores || typeof highscores !== 'object') {
+    return { highScore: 0, bestTime: null, gamesPlayed: 0 };
+  }
   const compositeKey = `${difficulty}_${key}`;
-  if (highscores[compositeKey]) return highscores[compositeKey];
-  if (difficulty === 'normal' && highscores[key]) return highscores[key];
+  if (Object.prototype.hasOwnProperty.call(highscores, compositeKey) && highscores[compositeKey]) {
+    return highscores[compositeKey];
+  }
+  if (
+    difficulty === 'normal' &&
+    Object.prototype.hasOwnProperty.call(highscores, key) &&
+    highscores[key]
+  ) {
+    return highscores[key];
+  }
   return { highScore: 0, bestTime: null, gamesPlayed: 0 };
 }
 
@@ -57,7 +68,10 @@ export function saveHighscoreToStorage(difficulty, key, newScore, timeTaken, isC
   try {
     const current = loadHighscoresFromStorage();
     const compositeKey = `${difficulty}_${key}`;
-    const prev = current[compositeKey] || (difficulty === 'normal' ? current[key] : null) || { highScore: 0, bestTime: null, gamesPlayed: 0 };
+    const prev =
+      (Object.prototype.hasOwnProperty.call(current, compositeKey) ? current[compositeKey] : null) ||
+      (difficulty === 'normal' && Object.prototype.hasOwnProperty.call(current, key) ? current[key] : null) ||
+      { highScore: 0, bestTime: null, gamesPlayed: 0 };
 
     const isNewHighscore = newScore > (prev.highScore || 0);
 

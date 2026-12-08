@@ -16,6 +16,7 @@ import {
   toCanonicalKanjiId,
   toCanonicalKaiwaId,
   isCanonicalOrLegacyId,
+  isForbiddenKey,
 } from '../utils/canonicalIds.js';
 import {
   createSyncOperation,
@@ -26,19 +27,99 @@ import {
 import { useSettingsStore } from './settingsStore.js';
 
 export const SAKURA_HIGHSCORE_STORAGE_KEY = 'nihongo_master_sakura_match_highscores';
-const DATE_KEY_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 
 const isPlainObject = (val) => Boolean(val) && typeof val === 'object' && !Array.isArray(val);
 
+const MAX_BACKUP_MAP_ENTRIES = 5000;
+const MAX_ACTIVITY_DAYS = 3660;
+const MAX_TEXT_LENGTH = 500;
+const MAX_INTERVAL_DAYS = 3650;
+const MAX_REPS = 100000;
+const MAX_WRONG_COUNT = 1000;
+const MAX_ACTIVITY_PER_DAY = 10000;
+const MAX_STREAK_DAYS = 36500;
+const MAX_KANA_COUNT = 1000000;
+const MAX_HIGHSCORE = 1000000;
+
+const ALLOWED_LEARNED_TYPES = new Set(['vocab', 'grammar', 'kaiwa']);
+const ALLOWED_MISTAKE_TYPES = new Set(['vocab', 'grammar', 'kanji', 'kaiwa']);
+const ALLOWED_FSRS_STATES = new Set(['new', 'learning', 'review', 'relearning']);
+
+const isSafeMapKey = (key) =>
+  typeof key === 'string' && key.length > 0 && key.length <= 120 && !isForbiddenKey(key);
+
+const isValidCalendarDate = (dateStr) => {
+  if (typeof dateStr !== 'string') return false;
+  const match = dateStr.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (!match) return false;
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  if (year < 1970 || year > 2100 || month < 1 || month > 12 || day < 1 || day > 31) {
+    return false;
+  }
+  const d = new Date(year, month - 1, day);
+  return d.getFullYear() === year && d.getMonth() === month - 1 && d.getDate() === day;
+};
+
+const isValidIsoTimestamp = (str) =>
+  typeof str === 'string' && str.length > 0 && str.length <= 40 && !Number.isNaN(Date.parse(str));
+
+const clampInt = (val, min, max, fallback = min) => {
+  if (val === null || val === undefined || val === '' || typeof val === 'boolean') return fallback;
+  const n = Number(val);
+  if (!Number.isFinite(n)) return fallback;
+  return Math.max(min, Math.min(max, Math.round(n)));
+};
+
+const clampNum = (val, min, max, fallback = min) => {
+  if (val === null || val === undefined || val === '' || typeof val === 'boolean') return fallback;
+  const n = Number(val);
+  if (!Number.isFinite(n)) return fallback;
+  return Math.max(min, Math.min(max, n));
+};
+
+const truncateText = (val, maxLen = MAX_TEXT_LENGTH) => {
+  if (typeof val !== 'string') return '';
+  return val.length > maxLen ? val.slice(0, maxLen) : val;
+};
+
+let lastStorageWriteError = null;
+export const getLastStorageError = () => lastStorageWriteError;
+
 const createSafeStorage = () => {
   if (typeof localStorage !== 'undefined') {
-    return localStorage;
+    return {
+      getItem: (name) => {
+        try {
+          return localStorage.getItem(name);
+        } catch {
+          return null;
+        }
+      },
+      setItem: (name, value) => {
+        try {
+          localStorage.setItem(name, value);
+          lastStorageWriteError = null;
+        } catch (err) {
+          lastStorageWriteError = err;
+        }
+      },
+      removeItem: (name) => {
+        try {
+          localStorage.removeItem(name);
+        } catch {
+          // Bỏ qua nếu môi trường chặn storage
+        }
+      },
+    };
   }
   const memory = new Map();
   return {
     getItem: (name) => (memory.has(name) ? memory.get(name) : null),
     setItem: (name, value) => {
       memory.set(name, String(value));
+      lastStorageWriteError = null;
     },
     removeItem: (name) => {
       memory.delete(name);
@@ -164,9 +245,13 @@ export const createMistakeVaultEntry = (item, existing = null) => {
 export const healMistakeVault = (vault) => {
   if (!isPlainObject(vault)) return {};
   const healed = {};
+  const maxLessons = getMaxLessonIdSync();
+  const nowIso = new Date().toISOString();
+  let processed = 0;
 
   for (const [rawKey, item] of Object.entries(vault)) {
-    if (!isPlainObject(item)) continue;
+    if (processed >= MAX_BACKUP_MAP_ENTRIES) break;
+    if (!isSafeMapKey(rawKey) || !isPlainObject(item)) continue;
 
     const match =
       findDictionaryItem(item) ||
@@ -180,46 +265,71 @@ export const healMistakeVault = (vault) => {
           charToIdMap: getKanjiCharMapSync(),
         })
     );
-    const isRawIdText =
-      !item.text ||
-      item.text === rawKey ||
-      item.text === canonicalId ||
-      isCanonicalOrLegacyId(item.text);
-    const isMissingMeaning = !item.meaning;
-    const isMissingReading = !item.reading && item.type !== 'grammar';
+    if (!isSafeMapKey(canonicalId)) continue;
+    processed++;
 
-    let normalized = {
-      ...item,
-      id: canonicalId,
-      wrongCount: Math.max(1, parseInt(item.wrongCount, 10) || 1),
-      consecutiveCorrect: Math.max(0, parseInt(item.consecutiveCorrect, 10) || 0),
-    };
+    const rawText = typeof item.text === 'string' ? item.text : '';
+    const rawReading = typeof item.reading === 'string' ? item.reading : '';
+    const rawMeaning = typeof item.meaning === 'string' ? item.meaning : '';
+    const rawType =
+      typeof item.type === 'string' && ALLOWED_MISTAKE_TYPES.has(item.type) ? item.type : 'vocab';
+    const isRawIdText =
+      !rawText ||
+      rawText === rawKey ||
+      rawText === canonicalId ||
+      isCanonicalOrLegacyId(rawText);
+    const isMissingMeaning = !rawMeaning;
+    const isMissingReading = !rawReading && rawType !== 'grammar';
+
+    let text = rawText;
+    let reading = rawReading;
+    let meaning = rawMeaning;
+    let lessonId = clampInt(item.lessonId, 1, maxLessons, 1);
+    let type = rawType;
 
     if (match && (isRawIdText || isMissingMeaning || isMissingReading)) {
-      normalized = {
-        ...normalized,
-        text: isRawIdText ? (match.kanji || match.hiragana || match.text || item.text || canonicalId) : item.text,
-        reading: item.reading || match.hiragana || match.reading || '',
-        meaning: item.meaning || match.meaning || match.titleVi || '',
-        lessonId: item.lessonId || match.lessonId || 1,
-        type: item.type || match.type || 'vocab',
-      };
+      text = isRawIdText
+        ? String(match.kanji || match.hiragana || match.text || rawText || canonicalId)
+        : rawText;
+      reading = rawReading || String(match.hiragana || match.reading || '');
+      meaning = rawMeaning || String(match.meaning || match.titleVi || '');
+      lessonId = clampInt(item.lessonId || match.lessonId, 1, maxLessons, 1);
+      type = ALLOWED_MISTAKE_TYPES.has(item.type)
+        ? item.type
+        : ALLOWED_MISTAKE_TYPES.has(match.type)
+          ? match.type
+          : 'vocab';
     }
 
-    if (healed[canonicalId]) {
+    const normalized = {
+      id: canonicalId,
+      text: truncateText(text || canonicalId),
+      reading: truncateText(reading),
+      meaning: truncateText(meaning),
+      lessonId,
+      type,
+      wrongCount: clampInt(item.wrongCount, 1, MAX_WRONG_COUNT, 1),
+      consecutiveCorrect: clampInt(item.consecutiveCorrect, 0, MAX_WRONG_COUNT, 0),
+      lastMistakeAt: isValidIsoTimestamp(item.lastMistakeAt) ? item.lastMistakeAt : nowIso,
+      ...(isValidIsoTimestamp(item.lastReviewedAt) ? { lastReviewedAt: item.lastReviewedAt } : {}),
+    };
+
+    if (Object.prototype.hasOwnProperty.call(healed, canonicalId)) {
       const prev = healed[canonicalId];
       const prevTime = Date.parse(prev.lastMistakeAt || '') || 0;
       const curTime = Date.parse(normalized.lastMistakeAt || '') || 0;
       const base = curTime >= prevTime ? normalized : prev;
       healed[canonicalId] = {
-        ...base,
         id: canonicalId,
-        text: base.text || prev.text || normalized.text,
-        reading: base.reading || prev.reading || normalized.reading || '',
-        meaning: base.meaning || prev.meaning || normalized.meaning || '',
+        text: truncateText(base.text || prev.text || normalized.text || canonicalId),
+        reading: truncateText(base.reading || prev.reading || normalized.reading || ''),
+        meaning: truncateText(base.meaning || prev.meaning || normalized.meaning || ''),
+        lessonId: base.lessonId,
+        type: base.type,
         wrongCount: Math.max(prev.wrongCount || 1, normalized.wrongCount || 1),
         consecutiveCorrect: Math.min(prev.consecutiveCorrect ?? 0, normalized.consecutiveCorrect ?? 0),
-        lastMistakeAt: curTime >= prevTime ? (normalized.lastMistakeAt || prev.lastMistakeAt) : (prev.lastMistakeAt || normalized.lastMistakeAt),
+        lastMistakeAt: curTime >= prevTime ? normalized.lastMistakeAt : prev.lastMistakeAt,
+        ...(base.lastReviewedAt ? { lastReviewedAt: base.lastReviewedAt } : {}),
       };
     } else {
       healed[canonicalId] = normalized;
@@ -245,11 +355,12 @@ export const computeSyncedStreak = (dailyStreak, today = getTodayDateString()) =
   if (!isPlainObject(dailyStreak)) {
     return { count: 0, lastActiveDate: null, bestStreak: 0 };
   }
-  const count = Math.max(0, parseInt(dailyStreak.count, 10) || 0);
-  const bestStreak = Math.max(count, parseInt(dailyStreak.bestStreak, 10) || 0);
+  const count = clampInt(dailyStreak.count, 0, MAX_STREAK_DAYS, 0);
+  const bestStreak = Math.max(count, clampInt(dailyStreak.bestStreak, 0, MAX_STREAK_DAYS, 0));
+  const rawLastActiveDate = dailyStreak.lastActiveDate;
   const lastActiveDate =
-    typeof dailyStreak.lastActiveDate === 'string' && DATE_KEY_PATTERN.test(dailyStreak.lastActiveDate)
-      ? dailyStreak.lastActiveDate
+    isValidCalendarDate(rawLastActiveDate) && getCalendarDayDiff(rawLastActiveDate, today) >= -1
+      ? rawLastActiveDate
       : null;
 
   if (!lastActiveDate) {
@@ -264,10 +375,10 @@ export const computeSyncedStreak = (dailyStreak, today = getTodayDateString()) =
   return { count, lastActiveDate, bestStreak };
 };
 
-// Tính streak theo ngày lịch địa phương (diffDays): 1 ngày -> tăng chuỗi; cùng ngày -> giữ nguyên; >=2 ngày -> reset về 1
+// Tính streak theo ngày lịch địa phương (diffDays): 1 ngày -> tăng chuỗi; cùng ngày hoặc lùi 1 ngày múi giờ -> giữ nguyên; >=2 ngày -> reset về 1
 const calculateStreak = (lastDate, currentStreak) => {
   const today = getTodayDateString();
-  if (!lastDate) return { count: 1, lastDate: today };
+  if (!lastDate || !isValidCalendarDate(lastDate)) return { count: 1, lastDate: today };
 
   if (lastDate === today) {
     return { count: Math.max(1, currentStreak || 0), lastDate: today };
@@ -279,6 +390,10 @@ const calculateStreak = (lastDate, currentStreak) => {
     return { count: Math.max(0, currentStreak || 0) + 1, lastDate: today };
   }
 
+  if (diffDays <= 0 && diffDays >= -1) {
+    return { count: Math.max(1, currentStreak || 0), lastDate: today };
+  }
+
   return { count: 1, lastDate: today };
 };
 
@@ -288,8 +403,14 @@ const calculateStreak = (lastDate, currentStreak) => {
 export const sanitizeSakuraHighscores = (raw) => {
   if (!isPlainObject(raw)) return {};
   const cleaned = {};
+  const today = getTodayDateString();
+  let processed = 0;
+
   for (const [key, val] of Object.entries(raw)) {
-    if (!key || !isPlainObject(val)) continue;
+    if (processed >= MAX_BACKUP_MAP_ENTRIES) break;
+    if (!isSafeMapKey(key) || !isPlainObject(val)) continue;
+    processed++;
+
     const rawBestTime = Number(val.bestTime);
     const validBestTime =
       typeof val.bestTime === 'number' &&
@@ -298,13 +419,17 @@ export const sanitizeSakuraHighscores = (raw) => {
       rawBestTime < 999
         ? Math.round(rawBestTime)
         : null;
+    const rawLastPlayed = typeof val.lastPlayed === 'string' ? val.lastPlayed.slice(0, 10) : '';
+    const validLastPlayed =
+      isValidCalendarDate(rawLastPlayed) && getCalendarDayDiff(rawLastPlayed, today) >= -1
+        ? rawLastPlayed
+        : null;
+
     cleaned[key] = {
-      highScore: Math.max(0, Math.round(Number(val.highScore) || 0)),
+      highScore: clampInt(val.highScore, 0, MAX_HIGHSCORE, 0),
       bestTime: validBestTime,
-      gamesPlayed: Math.max(0, Math.round(Number(val.gamesPlayed) || 0)),
-      ...(typeof val.lastPlayed === 'string' && DATE_KEY_PATTERN.test(val.lastPlayed.slice(0, 10))
-        ? { lastPlayed: val.lastPlayed.slice(0, 10) }
-        : {}),
+      gamesPlayed: clampInt(val.gamesPlayed, 0, MAX_REPS, 0),
+      ...(validLastPlayed ? { lastPlayed: validLastPlayed } : {}),
     };
   }
   return cleaned;
@@ -345,29 +470,69 @@ export const migrateStateToCanonicalIds = (rawState = {}) => {
   if (!isPlainObject(rawState)) return {};
   const kanjiCharMap = getKanjiCharMapSync();
   const next = { ...rawState };
+  const today = getTodayDateString();
+  const maxFutureReviewDate = addDaysToDate(today, MAX_INTERVAL_DAYS);
 
   // 1. Migrate learned_items (vocab + grammar)
   if (isPlainObject(rawState.learned_items)) {
     const cleanedLearned = {};
+    let processed = 0;
     for (const [rawKey, entry] of Object.entries(rawState.learned_items)) {
-      if (!rawKey || !isPlainObject(entry)) continue;
+      if (processed >= MAX_BACKUP_MAP_ENTRIES) break;
+      if (!isSafeMapKey(rawKey) || !isPlainObject(entry)) continue;
       const matched = findDictionaryItem(rawKey);
       const inferredType =
-        (matched && matched.type) ||
-        (typeof entry.type === 'string' && entry.type ? entry.type : 'vocab');
+        (matched && ALLOWED_LEARNED_TYPES.has(matched.type) && matched.type) ||
+        (typeof entry.type === 'string' && ALLOWED_LEARNED_TYPES.has(entry.type)
+          ? entry.type
+          : 'vocab');
       const canonicalKey =
         (matched && matched.id) ||
         toCanonicalId(rawKey, inferredType, { charToIdMap: kanjiCharMap });
-      const ef = Number(entry.easinessFactor);
-      const normalizedEntry = migrateSM2ToFSRS({
-        ...entry,
-        type: inferredType,
-        repetition: Math.max(0, Math.round(Number(entry.repetition) || 0)),
-        interval: Math.max(0, Math.round(Number(entry.interval) || 0)),
-        easinessFactor: Number.isFinite(ef) && ef >= 1.3 ? ef : 2.5,
-      });
+      if (!isSafeMapKey(canonicalKey)) continue;
+      processed++;
 
-      const prev = cleanedLearned[canonicalKey];
+      const repetition = clampInt(entry.repetition, 0, MAX_REPS, 0);
+      const interval = clampInt(entry.interval, 0, MAX_INTERVAL_DAYS, 0);
+      const ef = clampNum(entry.easinessFactor, 1.3, 5, 2.5);
+      const reps = clampInt(entry.reps, 0, MAX_REPS, repetition);
+      const lapses = clampInt(entry.lapses, 0, MAX_REPS, 0);
+      const nextReviewDate =
+        isValidCalendarDate(entry.nextReviewDate) && entry.nextReviewDate <= maxFutureReviewDate
+          ? entry.nextReviewDate
+          : today;
+
+      const whitelistedEntry = {
+        type: inferredType,
+        repetition,
+        interval,
+        easinessFactor: ef,
+        reps,
+        lapses,
+        nextReviewDate,
+      };
+
+      const rawStab = Number(entry.stability);
+      const rawDiff = Number(entry.difficulty);
+      if (Number.isFinite(rawStab) && rawStab > 0 && Number.isFinite(rawDiff) && rawDiff >= 1) {
+        whitelistedEntry.stability = clampNum(rawStab, 0.1, MAX_INTERVAL_DAYS, 0.1);
+        whitelistedEntry.difficulty = clampNum(rawDiff, 1, 10, 5);
+      }
+      if (typeof entry.state === 'string' && ALLOWED_FSRS_STATES.has(entry.state)) {
+        whitelistedEntry.state = entry.state;
+      }
+      if (isValidIsoTimestamp(entry.learnedAt)) {
+        whitelistedEntry.learnedAt = entry.learnedAt;
+      }
+      if (isValidIsoTimestamp(entry.lastReviewedAt)) {
+        whitelistedEntry.lastReviewedAt = entry.lastReviewedAt;
+      }
+
+      const normalizedEntry = migrateSM2ToFSRS(whitelistedEntry, today);
+
+      const prev = Object.prototype.hasOwnProperty.call(cleanedLearned, canonicalKey)
+        ? cleanedLearned[canonicalKey]
+        : null;
       if (!prev) {
         cleanedLearned[canonicalKey] = normalizedEntry;
       } else {
@@ -376,10 +541,25 @@ export const migrateStateToCanonicalIds = (rawState = {}) => {
         const newer = curRev >= prevRev ? normalizedEntry : prev;
         cleanedLearned[canonicalKey] = {
           ...newer,
-          stability: Math.max(prev.stability || 0, normalizedEntry.stability || 0),
-          reps: Math.max(prev.reps || 0, normalizedEntry.reps || 0),
-          repetition: Math.max(prev.repetition || 0, normalizedEntry.repetition || 0),
-          interval: Math.max(prev.interval || 0, normalizedEntry.interval || 0),
+          stability: clampNum(
+            Math.max(prev.stability || 0, normalizedEntry.stability || 0),
+            0,
+            MAX_INTERVAL_DAYS,
+            0
+          ),
+          reps: clampInt(Math.max(prev.reps || 0, normalizedEntry.reps || 0), 0, MAX_REPS, 0),
+          repetition: clampInt(
+            Math.max(prev.repetition || 0, normalizedEntry.repetition || 0),
+            0,
+            MAX_REPS,
+            0
+          ),
+          interval: clampInt(
+            Math.max(prev.interval || 0, normalizedEntry.interval || 0),
+            0,
+            MAX_INTERVAL_DAYS,
+            0
+          ),
           learnedAt: prev.learnedAt || normalizedEntry.learnedAt,
         };
       }
@@ -390,19 +570,21 @@ export const migrateStateToCanonicalIds = (rawState = {}) => {
   // 2. Migrate kanji_learned (k_1 / '一' -> K001)
   if (isPlainObject(rawState.kanji_learned)) {
     const cleanedKanji = {};
+    const nowIso = new Date().toISOString();
+    let processed = 0;
     for (const [rawKey, val] of Object.entries(rawState.kanji_learned)) {
-      if (!rawKey || !val) continue;
+      if (processed >= MAX_BACKUP_MAP_ENTRIES) break;
+      if (!isSafeMapKey(rawKey) || !val) continue;
       const canonicalKey = toCanonicalKanjiId(rawKey, kanjiCharMap);
-      const entry = isPlainObject(val)
-        ? { ...val }
-        : { learnedAt: new Date().toISOString() };
-      if (!cleanedKanji[canonicalKey]) {
-        cleanedKanji[canonicalKey] = entry;
+      if (!isSafeMapKey(canonicalKey)) continue;
+      processed++;
+      const learnedAt =
+        isPlainObject(val) && isValidIsoTimestamp(val.learnedAt) ? val.learnedAt : nowIso;
+      if (!Object.prototype.hasOwnProperty.call(cleanedKanji, canonicalKey)) {
+        cleanedKanji[canonicalKey] = { learnedAt };
       } else {
         cleanedKanji[canonicalKey] = {
-          ...cleanedKanji[canonicalKey],
-          ...entry,
-          learnedAt: cleanedKanji[canonicalKey].learnedAt || entry.learnedAt,
+          learnedAt: cleanedKanji[canonicalKey].learnedAt || learnedAt,
         };
       }
     }
@@ -412,12 +594,19 @@ export const migrateStateToCanonicalIds = (rawState = {}) => {
   // 3. Migrate kaiwa_scores (k1-1 -> L01_K01)
   if (isPlainObject(rawState.kaiwa_scores)) {
     const cleanedKaiwa = {};
+    let processed = 0;
     for (const [rawKey, score] of Object.entries(rawState.kaiwa_scores)) {
+      if (processed >= MAX_BACKUP_MAP_ENTRIES) break;
       const numeric = Number(score);
-      if (!rawKey || !Number.isFinite(numeric)) continue;
+      if (!isSafeMapKey(rawKey) || !Number.isFinite(numeric)) continue;
       const canonicalKey = toCanonicalKaiwaId(rawKey);
+      if (!isSafeMapKey(canonicalKey)) continue;
+      processed++;
       const bounded = Math.max(0, Math.min(100, Math.round(numeric)));
-      cleanedKaiwa[canonicalKey] = Math.max(cleanedKaiwa[canonicalKey] || 0, bounded);
+      const prev = Object.prototype.hasOwnProperty.call(cleanedKaiwa, canonicalKey)
+        ? cleanedKaiwa[canonicalKey]
+        : 0;
+      cleanedKaiwa[canonicalKey] = Math.max(prev, bounded);
     }
     next.kaiwa_scores = cleanedKaiwa;
   }
@@ -495,24 +684,35 @@ export const validateAndSanitizeBackup = (raw) => {
     sanitized.daily_streak = computeSyncedStreak(raw.daily_streak);
   }
 
+  const today = getTodayDateString();
+
   if (raw.bonsai_state !== undefined) {
+    const rawWaterDate = raw.bonsai_state.lastWateredDate;
     const lastWateredDate =
-      typeof raw.bonsai_state.lastWateredDate === 'string' &&
-      DATE_KEY_PATTERN.test(raw.bonsai_state.lastWateredDate)
-        ? raw.bonsai_state.lastWateredDate
+      isValidCalendarDate(rawWaterDate) && getCalendarDayDiff(rawWaterDate, today) >= -1
+        ? rawWaterDate
         : null;
     sanitized.bonsai_state = {
       lastWateredDate,
-      waterCount: Math.max(0, parseInt(raw.bonsai_state.waterCount, 10) || 0),
+      waterCount: clampInt(raw.bonsai_state.waterCount, 0, MAX_REPS, 0),
     };
   }
 
   if (raw.activity_history !== undefined) {
     const cleanedHistory = {};
+    let dayCount = 0;
     for (const [dateKey, count] of Object.entries(raw.activity_history)) {
+      if (dayCount >= MAX_ACTIVITY_DAYS) break;
+      if (!isSafeMapKey(dateKey)) continue;
       const numeric = Number(count);
-      if (DATE_KEY_PATTERN.test(dateKey) && Number.isFinite(numeric) && numeric > 0) {
-        cleanedHistory[dateKey] = Math.round(numeric);
+      if (
+        isValidCalendarDate(dateKey) &&
+        dateKey <= today &&
+        Number.isFinite(numeric) &&
+        numeric > 0
+      ) {
+        cleanedHistory[dateKey] = clampInt(numeric, 1, MAX_ACTIVITY_PER_DAY, 1);
+        dayCount++;
       }
     }
     sanitized.activity_history = cleanedHistory;
@@ -523,13 +723,14 @@ export const validateAndSanitizeBackup = (raw) => {
   }
 
   if (raw.kana_practice !== undefined) {
+    const totalPracticed = clampInt(raw.kana_practice.totalPracticed, 0, MAX_KANA_COUNT, 0);
+    const correctAnswers = clampInt(raw.kana_practice.correctAnswers, 0, totalPracticed, 0);
     sanitized.kana_practice = {
-      totalPracticed: Math.max(0, parseInt(raw.kana_practice.totalPracticed, 10) || 0),
-      correctAnswers: Math.max(0, parseInt(raw.kana_practice.correctAnswers, 10) || 0),
-      lastPracticedAt:
-        typeof raw.kana_practice.lastPracticedAt === 'string'
-          ? raw.kana_practice.lastPracticedAt
-          : null,
+      totalPracticed,
+      correctAnswers,
+      lastPracticedAt: isValidIsoTimestamp(raw.kana_practice.lastPracticedAt)
+        ? raw.kana_practice.lastPracticedAt
+        : null,
     };
   }
 
@@ -967,6 +1168,7 @@ export const useProgressStore = create(
          * @returns {boolean} true nếu import thành công
          */
         importAllData: (importedData) => {
+          lastStorageWriteError = null;
           const check = validateAndSanitizeBackup(importedData);
           if (!check.valid) {
             return false;
@@ -974,6 +1176,20 @@ export const useProgressStore = create(
 
           const safe = check.data;
           const nowIso = new Date().toISOString();
+          const currentState = get();
+          const prevSnapshot = {
+            learned_items: currentState.learned_items,
+            kanji_learned: currentState.kanji_learned,
+            mistake_vault: currentState.mistake_vault,
+            bonsai_state: currentState.bonsai_state,
+            daily_streak: currentState.daily_streak,
+            current_lesson: currentState.current_lesson,
+            activity_history: currentState.activity_history,
+            kaiwa_scores: currentState.kaiwa_scores,
+            kana_practice: currentState.kana_practice,
+            sync_queue: currentState.sync_queue,
+            updated_at: currentState.updated_at,
+          };
 
           set({
             learned_items: safe.learned_items ?? {},
@@ -1001,15 +1217,29 @@ export const useProgressStore = create(
             updated_at: nowIso,
           });
 
-          if (safe.sakura_match_highscores !== undefined && typeof localStorage !== 'undefined') {
+          if (lastStorageWriteError !== null) {
+            const persistErr = lastStorageWriteError;
+            set(prevSnapshot);
+            lastStorageWriteError = persistErr;
+            return false;
+          }
+
+          if (typeof localStorage !== 'undefined') {
             try {
-              localStorage.setItem(
-                SAKURA_HIGHSCORE_STORAGE_KEY,
-                JSON.stringify(safe.sakura_match_highscores)
-              );
+              if (safe.sakura_match_highscores !== undefined) {
+                localStorage.setItem(
+                  SAKURA_HIGHSCORE_STORAGE_KEY,
+                  JSON.stringify(safe.sakura_match_highscores)
+                );
+              } else {
+                localStorage.removeItem(SAKURA_HIGHSCORE_STORAGE_KEY);
+                localStorage.removeItem('sakura_match_highscores');
+              }
               notifyHighscoresUpdated();
-            } catch {
-              // Bỏ qua nếu trình duyệt chặn storage
+            } catch (err) {
+              set(prevSnapshot);
+              lastStorageWriteError = err;
+              return false;
             }
           }
 
