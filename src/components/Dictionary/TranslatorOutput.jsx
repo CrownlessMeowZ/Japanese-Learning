@@ -16,12 +16,10 @@ export const TranslatorOutput = ({
 }) => {
   return (
     <div style={{ ...styles.boxWrapper, backgroundColor: '#fffafc' }}>
-      {/* Box Header: Target Lang, Offline Badge, Copy Status */}
+      {/* Box Header giữ chiều cao đồng bộ với khung nhập */}
       <div style={styles.boxHeader}>
         <div style={styles.headerBadgeGroup}>
-          <span style={styles.langBadge}>
-            {targetLang === 'ja' ? '🇯🇵 Tiếng Nhật' : '🇻🇳 Tiếng Việt'}
-          </span>
+          <span style={styles.boxCaption}>Bản dịch</span>
           {isOfflineResult && (
             <span style={styles.offlineBadge}>⚡ Tra từ Offline</span>
           )}
@@ -90,7 +88,8 @@ const styles = {
     display: 'flex',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: '10px',
+    minHeight: '26px',
+    marginBottom: '8px',
     flexWrap: 'wrap',
     gap: '8px',
   },
@@ -99,14 +98,10 @@ const styles = {
     alignItems: 'center',
     gap: '8px',
   },
-  langBadge: {
-    backgroundColor: '#f8fafc',
-    color: '#334155',
-    padding: '6px 12px',
-    borderRadius: '12px',
-    fontSize: '0.84rem',
-    fontWeight: '800',
-    border: '1px solid #e2e8f0',
+  boxCaption: {
+    fontSize: '0.78rem',
+    fontWeight: '600',
+    color: '#64748b',
   },
   offlineBadge: {
     fontSize: '0.72rem',

@@ -17,11 +17,15 @@ const DEFAULT_DAILY_STREAK = Object.freeze({ count: 0, lastActiveDate: null, bes
 const DEFAULT_BONSAI_STATE = Object.freeze({ lastWateredDate: null, waterCount: 0 });
 
 const resolveItemRecord = (learnedItems, id, type = null) => {
-  if (!id || !learnedItems) return null;
-  if (learnedItems[id]) return learnedItems[id];
+  if (!id || !learnedItems || typeof learnedItems !== 'object') return null;
+  if (Object.prototype.hasOwnProperty.call(learnedItems, id) && learnedItems[id]) {
+    return learnedItems[id];
+  }
   const candidates = getIdLookupCandidates(id, type);
   for (const key of candidates) {
-    if (learnedItems[key]) return learnedItems[key];
+    if (Object.prototype.hasOwnProperty.call(learnedItems, key) && learnedItems[key]) {
+      return learnedItems[key];
+    }
   }
   return null;
 };
@@ -157,7 +161,9 @@ export const useProgress = () => {
     (id, type = 'vocab') => {
       if (type === 'grammar') {
         const variants = getIdLookupCandidates(id, 'grammar');
-        const existingKeys = variants.filter((k) => Boolean(learnedItems[k]));
+        const existingKeys = variants.filter(
+          (k) => Object.prototype.hasOwnProperty.call(learnedItems, k) && Boolean(learnedItems[k])
+        );
         if (existingKeys.length > 0) {
           existingKeys.forEach((key) => toggleLearnedItem(key, type));
           return;
@@ -233,7 +239,9 @@ export const useProgress = () => {
       if (!id) return false;
       const charMap = getKanjiCharMapSync();
       const candidates = getIdLookupCandidates(id, 'kanji', { charToIdMap: charMap });
-      return candidates.some((k) => Boolean(kanjiLearned[k]));
+      return candidates.some(
+        (k) => Object.prototype.hasOwnProperty.call(kanjiLearned, k) && Boolean(kanjiLearned[k])
+      );
     },
     [kanjiLearned]
   );

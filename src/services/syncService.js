@@ -1,7 +1,40 @@
 import { apiRequest, isRemoteBackendEnabled } from './apiClient.js';
+import { isForbiddenKey } from '../utils/canonicalIds.js';
 
 export const SYNC_SCHEMA_VERSION = 2;
 export const MAX_SYNC_QUEUE_SIZE = 500;
+const MAX_PAYLOAD_DEPTH = 4;
+const MAX_PAYLOAD_KEYS = 50;
+
+const sanitizePayloadValue = (value, depth = 0) => {
+  if (depth > MAX_PAYLOAD_DEPTH || value === null || value === undefined) {
+    return null;
+  }
+  if (typeof value === 'string') {
+    return value.length > 500 ? value.slice(0, 500) : value;
+  }
+  if (typeof value === 'number') {
+    return Number.isFinite(value) ? value : 0;
+  }
+  if (typeof value === 'boolean') {
+    return value;
+  }
+  if (Array.isArray(value)) {
+    return value.slice(0, MAX_PAYLOAD_KEYS).map((v) => sanitizePayloadValue(v, depth + 1));
+  }
+  if (typeof value === 'object') {
+    const clean = {};
+    let count = 0;
+    for (const [k, v] of Object.entries(value)) {
+      if (isForbiddenKey(k)) continue;
+      if (count >= MAX_PAYLOAD_KEYS) break;
+      clean[k] = sanitizePayloadValue(v, depth + 1);
+      count++;
+    }
+    return clean;
+  }
+  return null;
+};
 
 const generateEventId = () => {
   if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
@@ -76,7 +109,10 @@ export const sanitizeSyncQueue = (rawQueue) => {
       entityId:
         item.entityId !== undefined && item.entityId !== null ? String(item.entityId) : null,
       action: ['UPSERT', 'DELETE', 'RESET'].includes(item.action) ? item.action : 'UPSERT',
-      payload: item.payload && typeof item.payload === 'object' ? item.payload : {},
+      payload:
+        item.payload && typeof item.payload === 'object' && !Array.isArray(item.payload)
+          ? sanitizePayloadValue(item.payload, 0) || {}
+          : {},
       updatedAt:
         typeof item.updatedAt === 'string' && item.updatedAt
           ? item.updatedAt

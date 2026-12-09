@@ -2,10 +2,12 @@ import React, { useState, useRef, useEffect, useCallback } from 'react';
 import { createPortal } from 'react-dom';
 import { useProgress } from '../../hooks/useProgress';
 import { useSettingsStore } from '../../store/settingsStore';
-import { validateAndSanitizeBackup } from '../../store/progressStore';
+import { validateAndSanitizeBackup, getLastStorageError } from '../../store/progressStore';
 import { loadHighscoresFromStorage } from '../Match/matchUtils';
 import { getTodayDateString } from '../../utils/srsAlgo';
 import { toCanonicalGrammarId } from '../../utils/canonicalIds';
+
+const MAX_BACKUP_FILE_BYTES = 2 * 1024 * 1024;
 
 const countLearnedByType = (itemsObj = {}) => {
   if (!itemsObj || typeof itemsObj !== 'object') {
@@ -121,9 +123,12 @@ export const BackupRestoreModal = ({ isOpen, onClose }) => {
       link.href = url;
       link.download = `nihongo_master_backup_${dateStr}.json`;
       document.body.appendChild(link);
-      link.click();
-      document.body.removeChild(link);
-      URL.revokeObjectURL(url);
+      try {
+        link.click();
+      } finally {
+        document.body.removeChild(link);
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+      }
 
       setMessage({
         type: 'success',
@@ -141,6 +146,17 @@ export const BackupRestoreModal = ({ isOpen, onClose }) => {
   const handleFileChange = (e) => {
     const file = e.target.files && e.target.files[0];
     if (!file) return;
+
+    if (file.size > MAX_BACKUP_FILE_BYTES) {
+      setMessage({
+        type: 'error',
+        text: '❌ File sao lưu vượt quá giới hạn tối đa 2 MB.',
+      });
+      if (fileInputRef.current) {
+        fileInputRef.current.value = '';
+      }
+      return;
+    }
 
     const reader = new FileReader();
     reader.onload = (event) => {
@@ -173,9 +189,12 @@ export const BackupRestoreModal = ({ isOpen, onClose }) => {
             text: `🎉 Khôi phục thành công! Đã nạp ${vocabCount} từ vựng${grammarCount > 0 ? `, ${grammarCount} mẫu ngữ pháp` : ''}, ${kanjiCount} chữ Hán${importedMatchCount > 0 ? `, ${importedMatchCount} kỷ lục Sakura Match` : ''}${sanitized.settings ? ' và cài đặt hiển thị' : ''}.`,
           });
         } else {
+          const storageErr = getLastStorageError();
           setMessage({
             type: 'error',
-            text: '❌ Không thể nạp dữ liệu từ file này.',
+            text: storageErr
+              ? '❌ Không thể lưu dữ liệu do bộ nhớ trình duyệt đầy (QuotaExceededError) hoặc bị chặn lưu trữ.'
+              : '❌ Không thể nạp dữ liệu từ file này.',
           });
         }
       } catch {

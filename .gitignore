@@ -23,5 +23,27 @@ dist-ssr
 *.sln
 *.sw?
 
+# Environment variables & secrets (keep only the example template)
+.env
+.env.*
+!.env.example
+!.env.template
+
 # Graphify local knowledge graph
 graphify-out/
+
+# Python artifacts & virtual environments
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+
+# OS metadata (Windows)
+Thumbs.db
+Desktop.ini
+
+# Deploy, test & build caches
+.vercel/
+coverage/
+*.tsbuildinfo

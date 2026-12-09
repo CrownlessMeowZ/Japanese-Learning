@@ -14,7 +14,6 @@ import { removeVietnameseAccents } from '../../utils/stringUtils';
  */
 export const VocabScreen = ({
   lessonId = 1,
-  vocabularyList = [],
   onBack,
 }) => {
   const [viewMode, setViewMode] = useState('list'); // 'list' | 'flashcard'
@@ -32,16 +31,16 @@ export const VocabScreen = ({
   }, [stopAudio]);
 
   const { data: fetchedWords } = useAsyncService(
-    () => (vocabularyList && vocabularyList.length > 0 ? Promise.resolve(vocabularyList) : getLessonVocabulary(lessonId)),
-    [lessonId, vocabularyList],
-    () => (vocabularyList && vocabularyList.length > 0 ? vocabularyList : getLessonVocabularySync(lessonId))
+    () => getLessonVocabulary(lessonId),
+    [lessonId],
+    () => getLessonVocabularySync(lessonId)
   );
 
-  // Dữ liệu từ vựng của bài học (ưu tiên prop, fallback về Content Service)
-  const allWords = useMemo(() => {
-    if (vocabularyList && vocabularyList.length > 0) return vocabularyList;
-    return Array.isArray(fetchedWords) ? fetchedWords : [];
-  }, [vocabularyList, fetchedWords]);
+  // Dữ liệu từ vựng của bài học (tải qua Content Service)
+  const allWords = useMemo(
+    () => (Array.isArray(fetchedWords) ? fetchedWords : []),
+    [fetchedWords]
+  );
 
   // Bộ lọc sections / Can-do
   const sections = useMemo(() => {

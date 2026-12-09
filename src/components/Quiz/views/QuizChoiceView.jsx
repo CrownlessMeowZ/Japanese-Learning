@@ -46,7 +46,7 @@ export const QuizChoiceView = ({
               onClick={() => onPlayAudio(getAudioTarget(target), audioSpeed)}
               title="Nghe phát âm chuẩn"
             >
-              🔊 Nghe lại ({audioSpeed}x)
+              🔊 Nghe lại
             </button>
           </div>
           <h1 style={{ ...quizStyles.promptMainText, fontSize: '2.4rem', color: '#1a202c', marginTop: '8px' }}>

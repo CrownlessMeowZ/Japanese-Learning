@@ -240,7 +240,7 @@ export default function App() {
               type="button"
               onClick={handleOpenTranslator}
               className={`sakura-nav-btn ${isTranslatorActive ? 'active' : ''}`}
-              title="Mở Từ Điển & Dịch Thuật AI (TTS)"
+              title="Mở Từ Điển & Dịch Thuật (TTS)"
             >
               🔍 Từ Điển
             </button>

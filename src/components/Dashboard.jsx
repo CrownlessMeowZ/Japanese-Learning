@@ -218,7 +218,7 @@ export const Dashboard = ({ onSelectQuiz, onSelectVocab, onSelectGrammar, onSele
                   Dekiru Nihongo - Bài {lessonId}
                 </div>
                 <div style={{ fontSize: '0.84rem', color: '#718096', marginBottom: '18px' }}>
-                  Bao gồm {words.length} từ vựng • {grammars.length} mẫu ngữ pháp • Hội thoại AI
+                  Bao gồm {words.length} từ vựng • {grammars.length} mẫu ngữ pháp • Hội thoại Kaiwa
                 </div>
               </div>
 

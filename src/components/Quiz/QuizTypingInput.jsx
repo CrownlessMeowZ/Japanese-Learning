@@ -1,14 +1,24 @@
-import React, { useState, useEffect, useRef, useCallback } from 'react';
+import React, { useState, useEffect, useLayoutEffect, useRef, useCallback } from 'react';
 import * as wanakana from 'wanakana';
 import { verifyTypedAnswer, generateHint } from '../../utils/typingValidator';
 import { FuriganaText } from '../FuriganaText';
+
+const convertImeText = (raw, mode, isIme = true) => {
+  if (!raw) return '';
+  if (mode !== 'hiragana' && mode !== 'katakana') return raw;
+  const normalized = raw.replace(/(t)(ch)(?=[aiueo])/gi, (_, _t, ch) => `c${ch}`);
+  const opts = isIme ? { IMEMode: true } : undefined;
+  return mode === 'hiragana'
+    ? wanakana.toHiragana(normalized, opts)
+    : wanakana.toKatakana(normalized, opts);
+};
 
 /**
  * QuizTypingInput Component - Bước 4: Module Luyện Gõ Từ Vựng & Chép Chính Tả
  * 
  * Tính năng chính:
- * 1. Bộ gõ thông minh WanaKana (âm tiết rớt tự động: watashi -> わたし, ko-hi- -> コーヒー)
- * 2. Thanh chuyển đổi chế độ gõ tức thì: [あ Hiragana] | [ア Katakana] | [ABC Romaji] | [VI Tiếng Việt]
+ * 1. Bộ gõ thông minh WanaKana (chuyển Romaji sang Kana tự động: watashi -> わたし, ko-hi- -> コーヒー)
+ * 2. Thanh điều khiển theo chiều câu hỏi: chiều to_ja ([あ Hiragana] | [ア Katakana] | [ABC Romaji]); chiều to_vi nhập trực tiếp tiếng Việt
  * 3. Chấp nhận đáp án linh hoạt (Kanji, Kana, Romaji, tiếng Việt có/không dấu)
  * 4. Hệ thống gợi ý nhiều cấp độ (💡 Gợi ý chữ đầu, số lượng ký tự)
  * 5. Điều khiển phím Enter 2 nấc: Nhấn lần 1 = Kiểm tra, Nhấn lần 2 = Sang câu kế
@@ -26,9 +36,18 @@ export const QuizTypingInput = ({
   onChangeAudioSpeed,
 }) => {
   const inputRef = useRef(null);
+  const pendingCaretRef = useRef(null);
   const [inputVal, setInputVal] = useState('');
   const [inputMode, setInputMode] = useState(direction === 'to_vi' ? 'vietnamese' : 'hiragana');
   const [hintLevel, setHintLevel] = useState(0);
+
+  useLayoutEffect(() => {
+    if (pendingCaretRef.current !== null && inputRef.current) {
+      const pos = pendingCaretRef.current;
+      pendingCaretRef.current = null;
+      inputRef.current.setSelectionRange(pos, pos);
+    }
+  }, [inputVal]);
 
   // Tự động focus vào ô nhập khi component mount
   useEffect(() => {
@@ -44,12 +63,18 @@ export const QuizTypingInput = ({
   const handleInputChange = (e) => {
     if (isAnswered) return;
     const raw = e.target.value;
+    const caret = e.target.selectionStart;
 
     let converted = raw;
-    if (inputMode === 'hiragana') {
-      converted = wanakana.toKana(raw, { IMEMode: true });
-    } else if (inputMode === 'katakana') {
-      converted = wanakana.toKatakana(raw, { IMEMode: true });
+    if (inputMode === 'hiragana' || inputMode === 'katakana') {
+      if (caret !== null && caret < raw.length) {
+        const prefix = convertImeText(raw.slice(0, caret), inputMode, true);
+        const suffix = convertImeText(raw.slice(caret), inputMode, true);
+        converted = prefix + suffix;
+        pendingCaretRef.current = prefix.length;
+      } else {
+        converted = convertImeText(raw, inputMode, true);
+      }
     }
     setInputVal(converted);
   };
@@ -68,10 +93,8 @@ export const QuizTypingInput = ({
 
     // Chốt âm nếu còn chữ 'n' lơ lửng cuối chuỗi ở chế độ Kana
     let finalized = inputVal.trim();
-    if (inputMode === 'hiragana') {
-      finalized = wanakana.toKana(finalized);
-    } else if (inputMode === 'katakana') {
-      finalized = wanakana.toKatakana(finalized);
+    if (inputMode === 'hiragana' || inputMode === 'katakana') {
+      finalized = convertImeText(finalized, inputMode, false);
     }
 
     // Kiểm tra tính đúng đắn đa tầng
@@ -119,6 +142,18 @@ export const QuizTypingInput = ({
     if (inputRef.current) inputRef.current.focus();
   };
 
+  // Chèn nhanh dấu trường âm Katakana (ー) tại con trỏ cho người dùng điện thoại
+  const handleInsertLongVowel = () => {
+    if (isAnswered) return;
+    const el = inputRef.current;
+    const start = el && typeof el.selectionStart === 'number' ? el.selectionStart : inputVal.length;
+    const end = el && typeof el.selectionEnd === 'number' ? el.selectionEnd : inputVal.length;
+    const nextVal = inputVal.slice(0, start) + 'ー' + inputVal.slice(end);
+    pendingCaretRef.current = start + 1;
+    setInputVal(nextVal);
+    if (el) el.focus();
+  };
+
   const hintText = hintLevel > 0
     ? generateHint({ target, direction, hintLevel })
     : '';
@@ -139,54 +174,71 @@ export const QuizTypingInput = ({
         borderRadius: '12px',
         border: '1px solid #e2e8f0'
       }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-          <span style={{ fontSize: '0.82rem', color: '#64748b', fontWeight: '700' }}>
-            Bộ gõ:
-          </span>
-          <button
-            type="button"
-            className={`quiz-mode-pill ${inputMode === 'hiragana' ? 'active' : ''}`}
-            onClick={() => {
-              setInputMode('hiragana');
-              if (inputRef.current) inputRef.current.focus();
-            }}
-            style={{ padding: '4px 10px', fontSize: '0.8rem', borderRadius: '10px' }}
-          >
-            あ Hiragana
-          </button>
-          <button
-            type="button"
-            className={`quiz-mode-pill ${inputMode === 'katakana' ? 'active' : ''}`}
-            onClick={() => {
-              setInputMode('katakana');
-              if (inputRef.current) inputRef.current.focus();
-            }}
-            style={{ padding: '4px 10px', fontSize: '0.8rem', borderRadius: '10px' }}
-          >
-            ア Katakana
-          </button>
-          <button
-            type="button"
-            className={`quiz-mode-pill ${inputMode === 'romaji' ? 'active' : ''}`}
-            onClick={() => {
-              setInputMode('romaji');
-              if (inputRef.current) inputRef.current.focus();
-            }}
-            style={{ padding: '4px 10px', fontSize: '0.8rem', borderRadius: '10px' }}
-          >
-            ABC Romaji
-          </button>
-          <button
-            type="button"
-            className={`quiz-mode-pill ${inputMode === 'vietnamese' ? 'active' : ''}`}
-            onClick={() => {
-              setInputMode('vietnamese');
-              if (inputRef.current) inputRef.current.focus();
-            }}
-            style={{ padding: '4px 10px', fontSize: '0.8rem', borderRadius: '10px' }}
-          >
-            🇻🇳 Tiếng Việt
-          </button>
+        <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '6px' }}>
+          {direction === 'to_ja' ? (
+            <>
+              <span style={{ fontSize: '0.82rem', color: '#64748b', fontWeight: '700' }}>
+                Bộ gõ:
+              </span>
+              <button
+                type="button"
+                className={`quiz-mode-pill ${inputMode === 'hiragana' ? 'active' : ''}`}
+                onClick={() => {
+                  setInputMode('hiragana');
+                  if (inputRef.current) inputRef.current.focus();
+                }}
+                style={{ padding: '4px 10px', fontSize: '0.8rem', borderRadius: '10px' }}
+              >
+                あ Hiragana
+              </button>
+              <button
+                type="button"
+                className={`quiz-mode-pill ${inputMode === 'katakana' ? 'active' : ''}`}
+                onClick={() => {
+                  setInputMode('katakana');
+                  if (inputRef.current) inputRef.current.focus();
+                }}
+                style={{ padding: '4px 10px', fontSize: '0.8rem', borderRadius: '10px' }}
+              >
+                ア Katakana
+              </button>
+              <button
+                type="button"
+                className={`quiz-mode-pill ${inputMode === 'romaji' ? 'active' : ''}`}
+                onClick={() => {
+                  setInputMode('romaji');
+                  if (inputRef.current) inputRef.current.focus();
+                }}
+                style={{ padding: '4px 10px', fontSize: '0.8rem', borderRadius: '10px' }}
+              >
+                ABC Romaji
+              </button>
+              {!isAnswered && inputMode === 'katakana' && (
+                <button
+                  type="button"
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={handleInsertLongVowel}
+                  title="Chèn dấu trường âm Katakana (ー) — hoặc gõ dấu - trên bàn phím"
+                  style={{
+                    padding: '4px 10px',
+                    fontSize: '0.8rem',
+                    fontWeight: '700',
+                    borderRadius: '10px',
+                    border: '1px solid #cbd5e1',
+                    backgroundColor: '#ffffff',
+                    color: '#334155',
+                    cursor: 'pointer',
+                  }}
+                >
+                  ー Trường âm
+                </button>
+              )}
+            </>
+          ) : (
+            <span style={{ fontSize: '0.82rem', color: '#64748b', fontWeight: '600' }}>
+              🇻🇳 Nhập nghĩa tiếng Việt (có dấu hoặc không dấu)
+            </span>
+          )}
         </div>
 
         {/* Nút Gợi ý (Hint) */}
@@ -247,7 +299,7 @@ export const QuizTypingInput = ({
           <span style={{ fontSize: '0.84rem', color: '#be185d', fontWeight: '700' }}>
             🎧 Tốc độ đọc:
           </span>
-          {[0.75, 1.0, 1.25].map((spd) => (
+          {[0.5, 1.0].map((spd) => (
             <button
               key={`spd-${spd}`}
               type="button"
@@ -264,7 +316,7 @@ export const QuizTypingInput = ({
                 transition: 'all 0.2s'
               }}
             >
-              {spd}x {spd === 0.75 ? '(Chậm)' : spd === 1.0 ? '(Chuẩn)' : '(Nhanh)'}
+              {spd}x {spd === 0.5 ? '(Chậm)' : '(Chuẩn)'}
             </button>
           ))}
         </div>
@@ -275,7 +327,7 @@ export const QuizTypingInput = ({
         <input
           ref={inputRef}
           type="text"
-          lang={direction === 'to_ja' && inputMode !== 'vietnamese' ? 'ja' : 'vi'}
+          lang={direction === 'to_ja' ? 'ja' : 'vi'}
           value={inputVal}
           onChange={handleInputChange}
           onKeyDown={handleKeyDown}
@@ -284,10 +336,10 @@ export const QuizTypingInput = ({
             direction === 'to_vi'
               ? 'Nhập nghĩa tiếng Việt (ví dụ: tôi, đất nước...)'
               : inputMode === 'katakana'
-              ? 'Gõ Romaji để rớt Katakana (ví dụ: ko-hi- -> コーヒー)'
+              ? 'Gõ Romaji để chuyển sang Katakana (vd: ko-hi- ➔ コーヒー)'
               : inputMode === 'romaji'
-              ? 'Gõ trực tiếp Romaji (ví dụ: watashi)'
-              : 'Gõ Romaji để rớt Hiragana (ví dụ: watashi -> わたし)'
+              ? 'Gõ trực tiếp Romaji (vd: watashi)'
+              : 'Gõ Romaji để chuyển sang Hiragana (vd: watashi ➔ わたし)'
           }
           style={{
             width: '100%',
@@ -350,6 +402,20 @@ export const QuizTypingInput = ({
           </button>
         )}
       </div>
+
+      {!isAnswered && direction === 'to_ja' && (inputMode === 'katakana' || inputMode === 'romaji') && (
+        <div style={{ fontSize: '0.78rem', color: '#64748b', textAlign: 'center', marginTop: '-8px' }}>
+          {inputMode === 'katakana' ? (
+            <>
+              Trường âm Katakana (ー): gõ dấu <code>-</code> hoặc chạm nút <code>ー</code> (vd: <code>ko-hi-</code> ➔ コーヒー, <code>te-buru</code> ➔ テーブル).
+            </>
+          ) : (
+            <>
+              Trường âm Katakana: gõ dấu <code>-</code> hoặc lặp nguyên âm (vd: <code>ko-hi-</code>, <code>teeburu</code>).
+            </>
+          )}
+        </div>
+      )}
 
       {/* PHẢN HỒI KẾT QUẢ SAU KHI NỘP (FEEDBACK BANNER) */}
       {isAnswered && (() => {

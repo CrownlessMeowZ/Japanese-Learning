@@ -14,6 +14,7 @@ class AudioManager {
     this.currentAudio = null;
     this.currentUtterance = null;
     this.currentPlayingTarget = null;
+    this.currentPlayingSpeed = null;
     this.subscribers = new Set();
     AudioManager.instance = this;
   }
@@ -25,6 +26,9 @@ class AudioManager {
 
   notify(isPlaying, target = null) {
     this.currentPlayingTarget = isPlaying ? target : null;
+    if (!isPlaying) {
+      this.currentPlayingSpeed = null;
+    }
     this.subscribers.forEach((cb) => cb(isPlaying, this.currentPlayingTarget));
   }
 
@@ -44,6 +48,7 @@ class AudioManager {
       window.speechSynthesis.cancel();
     }
 
+    this.currentPlayingSpeed = null;
     this.notify(false, null);
   }
 
@@ -75,17 +80,17 @@ class AudioManager {
   play(textOrUrl, speed = 1.0, fallbackText = null) {
     if (!textOrUrl || typeof textOrUrl !== 'string') return;
     const input = textOrUrl.trim();
+    const playbackSpeed = typeof speed === 'number' && speed > 0 ? speed : 1.0;
 
-    // Nếu click lại chính mục đang phát -> Toggle Pause/Stop
-    if (this.currentPlayingTarget === input) {
+    // Nếu click lại chính mục đang phát ở cùng tốc độ -> Toggle Pause/Stop
+    if (this.currentPlayingTarget === input && this.currentPlayingSpeed === playbackSpeed) {
       this.stopAll();
       return;
     }
 
     // Dừng âm thanh trước đó ngay lập tức (Chống đè âm)
     this.stopAll();
-
-    const playbackSpeed = typeof speed === 'number' && speed > 0 ? speed : 1.0;
+    this.currentPlayingSpeed = playbackSpeed;
 
     // Mode 1: HTML5 Audio (File MP3/WAV tĩnh)
     if (this.isAudioUrl(input)) {
@@ -149,7 +154,7 @@ class AudioManager {
     const utterance = new SpeechSynthesisUtterance(cleanText);
     utterance.lang = 'ja-JP';
     const rateMultiplier = typeof speed === 'number' && speed > 0 ? speed : 1.0;
-    utterance.rate = Math.max(0.5, Math.min(2.0, 0.88 * rateMultiplier)); // Hỗ trợ dải tốc độ linh hoạt (0.75x - 1.25x)
+    utterance.rate = Math.max(0.5, Math.min(2.0, rateMultiplier)); // Hỗ trợ dải tốc độ thực tế (0.5x - 2.0x)
 
     this.currentUtterance = utterance;
 
@@ -206,7 +211,7 @@ export const useAudioPlayer = (specificTarget = null) => {
   /**
    * Phát âm thanh (HTML5 Audio hoặc Web Speech API) với tùy chọn tốc độ phát
    * @param {string} textOrUrl 
-   * @param {number} [speed=1.0] Tốc độ phát (0.75 - 1.25)
+   * @param {number} [speed=1.0] Tốc độ phát (0.5 - 2.0)
    */
   const playAudio = useCallback((textOrUrl, speed = 1.0, fallbackText = null) => {
     audioManager.play(textOrUrl, speed, fallbackText);

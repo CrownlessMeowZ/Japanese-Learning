@@ -169,7 +169,7 @@ export const LessonModal = ({
               <div style={styles.skillHeaderRow}>
                 <span style={styles.skillTitle}>Giao Tiếp</span>
                 <span className="skill-badge" style={{ backgroundColor: '#f0fdf4', color: '#15803d' }}>
-                  AI Voice
+                  Giọng nói
                 </span>
               </div>
               <p style={styles.skillDesc}>

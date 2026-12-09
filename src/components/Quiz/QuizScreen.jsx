@@ -23,7 +23,7 @@ import '../../styles/quiz.css';
  * 3. QuizDictationView: Chế độ luyện gõ phím WanaKana & Nghe chép chính tả (Dictation)
  * 4. QuizResultView: Tổng kết kết quả & Cứu hộ từ sai (Targeted Retry)
  */
-export const QuizScreen = ({ lessonId = 1, rawQuestions = [], onBack }) => {
+export const QuizScreen = ({ lessonId = 1, onBack }) => {
   const {
     status,
     currentIndex,
@@ -47,7 +47,7 @@ export const QuizScreen = ({ lessonId = 1, rawQuestions = [], onBack }) => {
   // 2. Chiều câu hỏi: 'vi_to_ja' | 'ja_to_vi' | 'listening'
   const [quizMode, setQuizMode] = useState('vi_to_ja');
 
-  // 3. Tốc độ phát âm thanh (0.75x, 1.0x, 1.25x)
+  // 3. Tốc độ phát âm thanh (0.5x, 1.0x)
   const [audioSpeed, setAudioSpeed] = useState(1.0);
 
   // 4. Phạm vi bài học: 'current' | '1-3' | '1-5' | '1-10' | 'all' | number (1..15)
@@ -75,15 +75,9 @@ export const QuizScreen = ({ lessonId = 1, rawQuestions = [], onBack }) => {
   const { totalLessons } = getCurriculumMetaSync();
 
   const { data: scopeWords } = useAsyncService(
-    () =>
-      selectedScope === 'current' && Array.isArray(rawQuestions) && rawQuestions.length > 0
-        ? Promise.resolve(rawQuestions)
-        : getVocabularyByScope(selectedScope, lessonId),
-    [selectedScope, lessonId, rawQuestions],
-    () =>
-      selectedScope === 'current' && Array.isArray(rawQuestions) && rawQuestions.length > 0
-        ? rawQuestions
-        : getVocabularyByScopeSync(selectedScope, lessonId)
+    () => getVocabularyByScope(selectedScope, lessonId),
+    [selectedScope, lessonId],
+    () => getVocabularyByScopeSync(selectedScope, lessonId)
   );
 
   // --- TẬP TỪ VỰNG THEO PHẠM VI (ACTIVE POOL) ---
@@ -112,6 +106,10 @@ export const QuizScreen = ({ lessonId = 1, rawQuestions = [], onBack }) => {
     return item.audio_url || item.hiragana || item.kanji || item.japanese || '';
   }, []);
 
+  // Tốc độ phát âm hiệu lực (chỉ áp dụng tốc độ tùy chọn ở Dictation / Listening)
+  const effectiveAudioSpeed =
+    questionFormat === 'dictation' || quizMode === 'listening' ? audioSpeed : 1.0;
+
   // --- AUDIO AUTO-PLAY KHI SANG CÂU MỚI ---
   useEffect(() => {
     if (status === QUIZ_STATUS.PLAYING && currentQuestion) {
@@ -123,12 +121,12 @@ export const QuizScreen = ({ lessonId = 1, rawQuestions = [], onBack }) => {
         (autoPlayAudio && quizMode !== 'vi_to_ja');
       if (sound && shouldAutoPlay) {
         const timer = setTimeout(() => {
-          playAudio(sound, audioSpeed);
+          playAudio(sound, effectiveAudioSpeed);
         }, 180);
         return () => clearTimeout(timer);
       }
     }
-  }, [status, currentIndex, currentQuestion, quizMode, questionFormat, autoPlayAudio, playAudio, getAudioTarget, audioSpeed]);
+  }, [status, currentIndex, currentQuestion, quizMode, questionFormat, autoPlayAudio, playAudio, getAudioTarget, effectiveAudioSpeed]);
 
   // --- BẮT ĐẦU PHIÊN ÔN TẬP ---
   const handleStartSession = useCallback((forceAll = false) => {
@@ -173,7 +171,7 @@ export const QuizScreen = ({ lessonId = 1, rawQuestions = [], onBack }) => {
     // Phát âm thanh củng cố thính giác
     const soundTarget = getAudioTarget(target);
     if (soundTarget) {
-      playAudio(soundTarget, audioSpeed);
+      playAudio(soundTarget, effectiveAudioSpeed);
     }
   };
 
@@ -201,9 +199,9 @@ export const QuizScreen = ({ lessonId = 1, rawQuestions = [], onBack }) => {
 
     const soundTarget = getAudioTarget(target);
     if (soundTarget) {
-      playAudio(soundTarget, audioSpeed);
+      playAudio(soundTarget, effectiveAudioSpeed);
     }
-  }, [selectedAnswer, handleAnswer, currentQuestion, reviewItem, getAudioTarget, playAudio, audioSpeed]);
+  }, [selectedAnswer, handleAnswer, currentQuestion, reviewItem, getAudioTarget, playAudio, effectiveAudioSpeed]);
 
   // --- THỬ THÁCH LẠI CÁC TỪ LÀM SAI (TARGETED RETRY) ---
   const handleRetryMistakes = useCallback(() => {
@@ -275,7 +273,7 @@ export const QuizScreen = ({ lessonId = 1, rawQuestions = [], onBack }) => {
                 {questionFormat === 'dictation' && '✍️ Nghe Chép Chính Tả'}
                 {questionFormat === 'typing' && (quizMode === 'vi_to_ja' ? '⌨️ Gõ Tiếng Nhật' : '⌨️ Gõ Tiếng Việt')}
                 {questionFormat === 'choice' && quizMode === 'vi_to_ja' && '🇻🇳 ➔ 🇯🇵 Nghĩa sang Từ'}
-                {questionFormat === 'choice' && quizMode === 'ja_to_vi' && '🔄 🇯🇵 ➔ 🇻🇳 Từ sang Nghĩa'}
+                {questionFormat === 'choice' && quizMode === 'ja_to_vi' && '🇯🇵 ➔ 🇻🇳 Từ sang Nghĩa'}
                 {questionFormat === 'choice' && quizMode === 'listening' && '🎧 Luyện Nghe'}
               </span>
             </div>
@@ -290,7 +288,7 @@ export const QuizScreen = ({ lessonId = 1, rawQuestions = [], onBack }) => {
               currentQuestion={currentQuestion}
               selectedAnswer={selectedAnswer}
               quizMode={quizMode}
-              audioSpeed={audioSpeed}
+              audioSpeed={effectiveAudioSpeed}
               onSelectOption={onSelectOption}
               onNextQuestion={nextQuestion}
               onPlayAudio={playAudio}
@@ -305,7 +303,7 @@ export const QuizScreen = ({ lessonId = 1, rawQuestions = [], onBack }) => {
               quizMode={quizMode}
               selectedAnswer={selectedAnswer}
               currentIndex={currentIndex}
-              audioSpeed={audioSpeed}
+              audioSpeed={effectiveAudioSpeed}
               setAudioSpeed={setAudioSpeed}
               onCheckTypedAnswer={onCheckTypedAnswer}
               onNextQuestion={nextQuestion}

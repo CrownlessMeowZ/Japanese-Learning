@@ -1,46 +1,29 @@
 import React from 'react';
 
 /**
- * TranslatorInput - Khung textarea nhập liệu, nút đảo chiều ngôn ngữ (JA-VI), nút Micro (STT)
- * Hỗ trợ nhận diện Romaji thông minh, phát âm gốc và gõ phím tắt Ctrl + Enter
+ * TranslatorInput - Khung textarea nhập liệu, nút Xóa, nút Micro (STT) & gợi ý trường âm
+ * Hỗ trợ nhận diện Romaji thông minh, phát âm gốc và gõ phím tắt Enter
  */
 export const TranslatorInput = ({
   sourceText,
   onSourceTextChange,
   sourceLang,
-  targetLang,
   sourcePhonetic,
-  isSwapping,
   isRomajiMisplaced,
   isListening,
-  onSwapLanguages,
   onSwitchToJaVi,
   onTranslate,
   onClear,
   onSpeak,
   onToggleListening,
+  maxLength = 1000,
   children,
 }) => {
   return (
     <div style={styles.boxWrapper}>
-      {/* Box Header: Language Badge, Swap Button, Clear Button */}
+      {/* Box Header giữ chiều cao đồng bộ với khung kết quả */}
       <div style={styles.boxHeader}>
-        <div style={styles.langControlWrap}>
-          <span style={styles.langBadge}>
-            {sourceLang === 'ja' ? '🇯🇵 Tiếng Nhật' : '🇻🇳 Tiếng Việt'}
-          </span>
-
-          <button
-            type="button"
-            className={`translator-swap-btn ${isSwapping ? 'swapping' : ''}`}
-            style={styles.swapBtn}
-            onClick={onSwapLanguages}
-            title={`Đảo chiều ngôn ngữ (${sourceLang.toUpperCase()} ↔ ${targetLang.toUpperCase()})`}
-          >
-            🔄 Đảo chiều (JA ↔ VI)
-          </button>
-        </div>
-
+        <span style={styles.boxCaption}>Văn bản gốc</span>
         {sourceText && (
           <button
             type="button"
@@ -74,11 +57,12 @@ export const TranslatorInput = ({
         style={styles.textarea}
         placeholder={
           sourceLang === 'ja'
-            ? 'Nhập tiếng Nhật: Kanji, Hiragana hoặc Romaji (vd: "watashi", "mannaka", "o namae wa")...'
+            ? 'Nhập tiếng Nhật: Kanji, Hiragana, Katakana hoặc Romaji (trường âm dùng "-", vd: "ko-hi-", "te-buru", "watashi")...'
             : 'Nhập tiếng Việt hoặc từ khóa cần dịch...'
         }
         value={sourceText}
-        onChange={(e) => onSourceTextChange(e.target.value)}
+        maxLength={maxLength}
+        onChange={(e) => onSourceTextChange(e.target.value.slice(0, maxLength))}
         onKeyDown={(e) => {
           if (e.key === 'Enter' && !e.shiftKey) {
             e.preventDefault();
@@ -93,6 +77,12 @@ export const TranslatorInput = ({
         <div className="phonetic-text" style={styles.phoneticText}>
           <span style={styles.phoneticLabel}>Cách đọc: </span>
           {sourcePhonetic}
+        </div>
+      )}
+
+      {sourceLang === 'ja' && (
+        <div style={styles.katakanaTip}>
+          Mẹo: Trường âm Katakana (ー) hãy gõ dấu <code>-</code> (vd: <code>ko-hi-</code> ➔ コーヒー, <code>te-buru</code> ➔ テーブル).
         </div>
       )}
 
@@ -127,7 +117,7 @@ export const TranslatorInput = ({
           )}
         </div>
 
-        <span style={styles.charCount}>{sourceText.length} ký tự</span>
+        <span style={styles.charCount}>{sourceText.length}/{maxLength} ký tự</span>
       </div>
     </div>
   );
@@ -147,44 +137,29 @@ const styles = {
     display: 'flex',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: '10px',
-    flexWrap: 'wrap',
+    minHeight: '26px',
+    marginBottom: '8px',
     gap: '8px',
   },
-  langControlWrap: {
-    display: 'flex',
-    alignItems: 'center',
-    gap: '8px',
-    flexWrap: 'wrap',
-  },
-  langBadge: {
-    backgroundColor: '#fff0f6',
-    color: '#e91e8c',
-    padding: '6px 12px',
-    borderRadius: '12px',
-    fontSize: '0.84rem',
-    fontWeight: '800',
-    border: '1px solid #fce7f3',
-  },
-  swapBtn: {
-    backgroundColor: '#ffffff',
-    color: '#2d3748',
-    border: '1.5px solid #edf2f7',
-    padding: '6px 12px',
-    borderRadius: '12px',
-    fontSize: '0.8rem',
-    fontWeight: '700',
-    cursor: 'pointer',
-    transition: 'all 0.2s ease',
-    boxShadow: '0 1px 4px rgba(0, 0, 0, 0.03)',
+  boxCaption: {
+    fontSize: '0.78rem',
+    fontWeight: '600',
+    color: '#64748b',
   },
   clearBtn: {
     background: 'none',
     border: 'none',
-    color: '#a0aec0',
+    color: '#64748b',
     cursor: 'pointer',
     fontSize: '0.82rem',
     fontWeight: '700',
+  },
+  katakanaTip: {
+    fontSize: '0.78rem',
+    color: '#64748b',
+    paddingTop: '6px',
+    paddingBottom: '8px',
+    lineHeight: '1.45',
   },
   romajiNotice: {
     backgroundColor: '#eff6ff',
